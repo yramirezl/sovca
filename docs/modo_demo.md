@@ -377,6 +377,13 @@ acción de importar vive en cada fila.
 | 2 · Cuenta oficial | Crea el usuario productor, su fundo, el plan y la suscripción comprada (misma política de contraseña del sistema), o recupera esa cuenta si una importación anterior quedó pendiente. |
 | 3 · Importar datos | Muestra los procesos con su cantidad; se marcan los que se quieren conservar y se copian. |
 
+Las cuentas nuevas de demostración y las cuentas oficiales creadas al migrarlas
+usan el rol **PRODUCTOR** y el tipo **USUARIO**, resueltos desde los catálogos
+activos de cada base. Si falta alguno o está duplicado, la creación se detiene
+con un error en lugar de guardar un tipo sin asignar. Al recuperar una cuenta
+oficial importada en un intento anterior, también se verifica y corrige el tipo
+USUARIO si había quedado vacío.
+
 Si el administrador decide **no importar** nada, con el botón de la papelera
 (cerrar) o “Terminar sin importar” la cuenta demo queda cerrada igual.
 

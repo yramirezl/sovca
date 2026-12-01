@@ -28,6 +28,28 @@
 require_once __DIR__ . '/password_policy.php';
 require_once __DIR__ . '/mailer_helper.php';
 
+if (!function_exists('bovs_demo_catalogo_id')) {
+    function bovs_demo_catalogo_id(PDO $pdo, $tabla, $nombre, $idMinimo = 1)
+    {
+        if (!in_array($tabla, array('mroles', 'mtipousuarios'), true)) {
+            throw new InvalidArgumentException('Catálogo no permitido.');
+        }
+
+        $st = $pdo->prepare("
+            SELECT id
+              FROM {$tabla}
+             WHERE status = 1
+               AND id >= ?
+               AND upper(trim(nombre)) = upper(?)
+             ORDER BY id
+        ");
+        $st->execute(array((int) $idMinimo, (string) $nombre));
+        $ids = $st->fetchAll(PDO::FETCH_COLUMN);
+
+        return count($ids) === 1 ? (int) $ids[0] : 0;
+    }
+}
+
 /* ---------------------------------------------------------------------
    ESTADO / CONEXIÓN
    --------------------------------------------------------------------- */
@@ -426,6 +448,12 @@ if (!function_exists('bovs_demo_crear_cuenta_verificada')) {
             $plan     = (int) SOVCA_DEMO_PLAN_ID;
             $dias     = (int) SOVCA_DEMO_DIAS;
             $caduca   = date('Y-m-d', strtotime('+' . $dias . ' days'));
+            $rolProductorId = bovs_demo_catalogo_id($pdo, 'mroles', 'PRODUCTOR');
+            $tipoUsuarioId = bovs_demo_catalogo_id($pdo, 'mtipousuarios', 'USUARIO', 2);
+
+            if ($rolProductorId <= 0 || $tipoUsuarioId <= 0) {
+                return array('ok' => false, 'msg' => 'No se encontró un rol PRODUCTOR y un tipo USUARIO activos y únicos en los catálogos de la demostración.');
+            }
 
             $pdo->beginTransaction();
 
@@ -447,12 +475,12 @@ if (!function_exists('bovs_demo_crear_cuenta_verificada')) {
             ";
             $st = $pdo->prepare($sqlUsuario);
             $st->execute(array(
-                (int) SOVCA_DEMO_ROL_PRODUCTOR,
+                $rolProductorId,
                 $d['usuario'],
                 $hash,
                 $d['nombre'],
                 $d['email'],
-                (int) SOVCA_DEMO_TIPO_USUARIO_ID,
+                $tipoUsuarioId,
                 $plan,
             ));
             $usuarioId = (int) $st->fetchColumn();

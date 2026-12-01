@@ -200,9 +200,4 @@ if (!defined('SOVCA_DEMO_TIPO_FUNDO_ID')) {
 if (!defined('SOVCA_DEMO_TIPO_GANADERIA_ID')) {
     define('SOVCA_DEMO_TIPO_GANADERIA_ID', 1);   // OVINA
 }
-if (!defined('SOVCA_DEMO_TIPO_USUARIO_ID')) {
-    define('SOVCA_DEMO_TIPO_USUARIO_ID', 0);     // igual que un productor real
-}
-if (!defined('SOVCA_DEMO_ROL_PRODUCTOR')) {
-    define('SOVCA_DEMO_ROL_PRODUCTOR', 2);
-}
+/* El rol PRODUCTOR y el tipo USUARIO se resuelven desde los catálogos activos. */

@@ -556,19 +556,19 @@ if (!function_exists('bovs_import_buscar_cuenta_pendiente')) {
 
         $pdo = bovs_oficial_pdo();
         $st = $pdo->prepare('
-            SELECT id
+            SELECT id, mroles_id
               FROM musuarios
              WHERE status = 1
                AND upper(username) = ?
                AND lower(email) = ?
         ');
         $st->execute(array(strtoupper(trim((string) $usuario)), strtolower(trim((string) $email))));
-        $usuarios = $st->fetchAll(PDO::FETCH_COLUMN);
+        $usuarios = $st->fetchAll(PDO::FETCH_ASSOC);
         if (count($usuarios) !== 1) {
             return null;
         }
 
-        $usuarioId = (int) $usuarios[0];
+        $usuarioId = (int) $usuarios[0]['id'];
         $st = $pdo->prepare("
             SELECT f.id
               FROM mfundos f
@@ -592,9 +592,26 @@ if (!function_exists('bovs_import_buscar_cuenta_pendiente')) {
             return null;
         }
 
+        $rolProductorId = bovs_demo_catalogo_id($pdo, 'mroles', 'PRODUCTOR');
+        $tipoUsuarioId = bovs_demo_catalogo_id($pdo, 'mtipousuarios', 'USUARIO', 2);
+        if ($rolProductorId <= 0 || $tipoUsuarioId <= 0) {
+            return array('ok' => false, 'msg' => 'No se encontró un rol PRODUCTOR y un tipo USUARIO activos y únicos en los catálogos oficiales.');
+        }
+        if ((int) $usuarios[0]['mroles_id'] !== $rolProductorId) {
+            return array('ok' => false, 'msg' => 'La cuenta oficial pendiente no tiene perfil PRODUCTOR y no se puede recuperar automáticamente.');
+        }
+
+        $st = $pdo->prepare('UPDATE musuarios SET mtipousuarios_id = ? WHERE id = ? AND mroles_id = ?');
+        $st->execute(array($tipoUsuarioId, $usuarioId, $rolProductorId));
+        $st = $pdo->prepare('SELECT mtipousuarios_id FROM musuarios WHERE id = ? AND mroles_id = ?');
+        $st->execute(array($usuarioId, $rolProductorId));
+        if ((int) $st->fetchColumn() !== $tipoUsuarioId) {
+            return array('ok' => false, 'msg' => 'No se pudo asignar el tipo USUARIO a la cuenta oficial pendiente.');
+        }
+
         return array(
             'ok'         => true,
-            'msg'        => 'Se recuperó la cuenta oficial creada anteriormente para esta demo.',
+            'msg'        => 'Se recuperó la cuenta oficial creada anteriormente para esta demo y se verificó su perfil PRODUCTOR y tipo USUARIO.',
             'usuario_id' => $usuarioId,
             'fundo_id'   => (int) $fundos[0],
             'recuperada' => true,
@@ -711,6 +728,12 @@ if (!function_exists('bovs_import_crear_cuenta')) {
                 $estado = (string) $st->fetchColumn();
             }
 
+            $rolProductorId = bovs_demo_catalogo_id($pdo, 'mroles', 'PRODUCTOR');
+            $tipoUsuarioId = bovs_demo_catalogo_id($pdo, 'mtipousuarios', 'USUARIO', 2);
+            if ($rolProductorId <= 0 || $tipoUsuarioId <= 0) {
+                return array('ok' => false, 'msg' => 'No se encontró un rol PRODUCTOR y un tipo USUARIO activos y únicos en los catálogos oficiales.');
+            }
+
             $pdo->beginTransaction();
 
             $st = $pdo->prepare("
@@ -721,14 +744,15 @@ if (!function_exists('bovs_import_crear_cuenta')) {
                      es_multifundo, max_fundos, ultimo_fundo_id, acceso_offline,
                      password_reset_intentos)
                 VALUES
-                    (2, ?, ?, ?, ?, NULL, now(), now(),
+                    (?, ?, ?, ?, ?, NULL, now(), now(),
                      1, ?, ?, NULL, 1, 1, NULL,
-                     ?, 0, ?, now(),
+                     ?, ?, ?, now(),
                      false, 1, NULL, false,
                      0)
                 RETURNING id
             ");
             $st->execute(array(
+                $rolProductorId,
                 $usuario,
                 bovs_password_hash($clave),
                 $nombre,
@@ -736,6 +760,7 @@ if (!function_exists('bovs_import_crear_cuenta')) {
                 $adminId > 0 ? $adminId : null,
                 $adminId > 0 ? $adminId : null,
                 substr($telefono, 0, 1),
+                $tipoUsuarioId,
                 $plan,
             ));
             $usuarioId = (int) $st->fetchColumn();
