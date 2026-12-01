@@ -416,6 +416,7 @@ if (!function_exists('bovs_import_listar_demos')) {
                    v.fecha_caduca_suscripcion::date AS caduca,
                    COALESCE(d.migrado, false)       AS migrado,
                    d.migrado_a_usuario,
+                   d.migrado_fundo_id,
                    d.migrado_fecha,
                    d.cerrada,
                    d.ip
@@ -429,7 +430,7 @@ if (!function_exists('bovs_import_listar_demos')) {
                      ORDER BY p.id DESC LIMIT 1
               ) v ON true
               LEFT JOIN LATERAL (
-                    SELECT r.migrado, r.migrado_a_usuario, r.migrado_fecha, r.cerrada, r.ip
+                    SELECT r.migrado, r.migrado_a_usuario, r.migrado_fundo_id, r.migrado_fecha, r.cerrada, r.ip
                       FROM demo_registros r
                      WHERE r.musuarios_id = u.id
                      ORDER BY r.id DESC LIMIT 1
@@ -442,10 +443,15 @@ if (!function_exists('bovs_import_listar_demos')) {
 
         foreach ($filas as &$f) {
             $caduca = $f['caduca'] !== null ? substr((string) $f['caduca'], 0, 10) : '';
+            $migrada = in_array(strtolower((string) $f['migrado']), array('1', 't', 'true'), true);
+            $cerrada = in_array(strtolower((string) $f['cerrada']), array('1', 't', 'true'), true);
+            $f['migracion_completa'] = $migrada
+                && (int) $f['migrado_a_usuario'] > 0
+                && (int) $f['migrado_fundo_id'] > 0;
 
-            if (!empty($f['migrado'])) {
+            if ($f['migracion_completa']) {
                 $f['estado'] = 'migrada';
-            } elseif (!empty($f['cerrada'])) {
+            } elseif ($cerrada) {
                 $f['estado'] = 'cerrada';
             } elseif ((int) $f['status'] !== 1) {
                 $f['estado'] = 'inactiva';
@@ -526,6 +532,76 @@ if (!function_exists('bovs_import_contar_tabla')) {
    CUENTA OFICIAL
    --------------------------------------------------------------------- */
 
+if (!function_exists('bovs_import_buscar_cuenta_pendiente')) {
+    /**
+     * Recupera una cuenta creada por una importación anterior que no terminó.
+     */
+    function bovs_import_buscar_cuenta_pendiente($demoUsuarioId, $usuario, $email)
+    {
+        $demoUsuarioId = (int) $demoUsuarioId;
+        if ($demoUsuarioId <= 0) {
+            return null;
+        }
+
+        $pdoDemo = bovs_demo_pdo();
+        $st = $pdoDemo->prepare('SELECT username, email FROM musuarios WHERE id = ?');
+        $st->execute(array($demoUsuarioId));
+        $demo = $st->fetch(PDO::FETCH_ASSOC);
+
+        if (!$demo
+            || strcasecmp(trim((string) $demo['username']), trim((string) $usuario)) !== 0
+            || strtolower(trim((string) $demo['email'])) !== strtolower(trim((string) $email))) {
+            return null;
+        }
+
+        $pdo = bovs_oficial_pdo();
+        $st = $pdo->prepare('
+            SELECT id
+              FROM musuarios
+             WHERE status = 1
+               AND upper(username) = ?
+               AND lower(email) = ?
+        ');
+        $st->execute(array(strtoupper(trim((string) $usuario)), strtolower(trim((string) $email))));
+        $usuarios = $st->fetchAll(PDO::FETCH_COLUMN);
+        if (count($usuarios) !== 1) {
+            return null;
+        }
+
+        $usuarioId = (int) $usuarios[0];
+        $st = $pdo->prepare("
+            SELECT f.id
+              FROM mfundos f
+              JOIN mfundosxusuarios x
+                ON x.mfundos_id = f.id
+               AND x.musuarios_id = f.user_propietario
+               AND x.status = 1
+             WHERE f.user_propietario = ?
+               AND f.status = 1
+               AND f.descripcion = 'Cuenta importada desde la demostración.'
+               AND EXISTS (
+                    SELECT 1
+                      FROM mplanesxfundo p
+                     WHERE p.musuarios_id = f.user_propietario
+                       AND p.mfundos_id = f.id
+               )
+        ");
+        $st->execute(array($usuarioId));
+        $fundos = $st->fetchAll(PDO::FETCH_COLUMN);
+        if (count($fundos) !== 1) {
+            return null;
+        }
+
+        return array(
+            'ok'         => true,
+            'msg'        => 'Se recuperó la cuenta oficial creada anteriormente para esta demo.',
+            'usuario_id' => $usuarioId,
+            'fundo_id'   => (int) $fundos[0],
+            'recuperada' => true,
+        );
+    }
+}
+
 if (!function_exists('bovs_import_crear_cuenta')) {
     /**
      * Crea la cuenta definitiva (usuario + fundo + vínculo + vigencia).
@@ -535,6 +611,7 @@ if (!function_exists('bovs_import_crear_cuenta')) {
      */
     function bovs_import_crear_cuenta(array $d)
     {
+        $demoUsuarioId = (int) (isset($d['demo_usuario_id']) ? $d['demo_usuario_id'] : 0);
         $nombre    = trim((string) (isset($d['nombre']) ? $d['nombre'] : ''));
         $email     = strtolower(trim((string) (isset($d['email']) ? $d['email'] : '')));
         $usuario   = strtoupper(trim((string) (isset($d['usuario']) ? $d['usuario'] : '')));
@@ -548,6 +625,16 @@ if (!function_exists('bovs_import_crear_cuenta')) {
         $rif       = trim((string) (isset($d['cid_rif']) ? $d['cid_rif'] : ''));
         $ganaderia = (int) (isset($d['tipo_ganaderia']) ? $d['tipo_ganaderia'] : 1);
         $adminId   = (int) (isset($d['admin_id']) ? $d['admin_id'] : 0);
+
+        try {
+            $existente = bovs_import_buscar_cuenta_pendiente($demoUsuarioId, $usuario, $email);
+        } catch (Throwable $e) {
+            error_log('[SOVCA import demo] No se pudo comprobar una cuenta pendiente: ' . $e->getMessage());
+            return array('ok' => false, 'msg' => 'No se pudo comprobar si ya existe una cuenta oficial pendiente. Intenta nuevamente.');
+        }
+        if ($existente !== null) {
+            return $existente;
+        }
 
         $errores = array();
 
@@ -801,23 +888,58 @@ if (!function_exists('bovs_import_filas_demo')) {
     }
 }
 
+if (!function_exists('bovs_import_resolver_referencia')) {
+    /**
+     * Conserva referencias globales y exige que las propias del fundo se
+     * hayan incluido en el mapa de IDs importados.
+     */
+    function bovs_import_resolver_referencia(PDO $pdoDemo, PDO $pdoOfi, $tabla, $id, array &$cache)
+    {
+        $tabla = (string) $tabla;
+        $id = (int) $id;
+        $clave = $tabla . ':' . $id;
+
+        if (isset($cache[$clave])) {
+            return $cache[$clave];
+        }
+
+        $st = $pdoDemo->prepare('SELECT mfundos_id FROM "' . str_replace('"', '""', $tabla) . '" WHERE id = ?');
+        $st->execute(array($id));
+        $fundoOrigen = $st->fetchColumn();
+
+        if ($fundoOrigen === false || (int) $fundoOrigen !== 0) {
+            throw new RuntimeException('Falta importar una referencia de ' . $tabla . ' (ID ' . $id . ').');
+        }
+
+        $st = $pdoOfi->prepare('SELECT 1 FROM "' . str_replace('"', '""', $tabla) . '" WHERE id = ? AND mfundos_id = 0');
+        $st->execute(array($id));
+        if (!$st->fetchColumn()) {
+            throw new RuntimeException('La referencia global de ' . $tabla . ' (ID ' . $id . ') no existe en la cuenta oficial.');
+        }
+
+        $cache[$clave] = $id;
+        return $id;
+    }
+}
+
 if (!function_exists('bovs_importar_procesos')) {
     /**
      * Copia los grupos elegidos del fundo demo al fundo oficial.
      *
      * @param array $opciones
-     *   fundo_demo (int), fundo_destino (int), usuario_destino (int),
-     *   grupos (array de claves)
+     *   demo_usuario_id (int), fundo_demo (int), fundo_destino (int),
+     *   usuario_destino (int), grupos (array de claves)
      * @return array{ok:bool,msg:string,detalle?:array,omitidos?:array}
      */
     function bovs_importar_procesos(array $opciones)
     {
+        $demoUsuarioId = (int) (isset($opciones['demo_usuario_id']) ? $opciones['demo_usuario_id'] : 0);
         $fundoDemo      = (int) (isset($opciones['fundo_demo']) ? $opciones['fundo_demo'] : 0);
         $fundoDestino   = (int) (isset($opciones['fundo_destino']) ? $opciones['fundo_destino'] : 0);
         $usuarioDestino = (int) (isset($opciones['usuario_destino']) ? $opciones['usuario_destino'] : 0);
         $grupos         = isset($opciones['grupos']) && is_array($opciones['grupos']) ? $opciones['grupos'] : array();
 
-        if ($fundoDemo <= 0 || $fundoDestino <= 0) {
+        if ($demoUsuarioId <= 0 || $fundoDemo <= 0 || $fundoDestino <= 0 || $usuarioDestino <= 0) {
             return array('ok' => false, 'msg' => 'Faltan datos de la cuenta demo o del fundo destino.');
         }
 
@@ -829,42 +951,116 @@ if (!function_exists('bovs_importar_procesos')) {
         $mapaTablas = bovs_import_mapa_tablas();
         $orden      = bovs_import_orden();
 
+        $pdoDemo = null;
+        $pdoOfi = null;
+        $tablaActual = '';
+        $detalle = array();
+        $idMapas = array();
+        $referenciasGlobales = array();
         try {
             $pdoDemo = bovs_demo_pdo();
             $pdoOfi  = bovs_oficial_pdo();
-        } catch (Throwable $e) {
-            return array('ok' => false, 'msg' => 'No se pudo conectar a las bases de datos.');
-        }
 
-        $offsets   = array();
-        $detalle   = array();
-        $omitidos  = array();
-        $omitidosNac = array();
-
-        /* Códigos de ternero que ya existen en la cuenta oficial:
-           mregnacimientos.codigo_ternero es ÚNICO en toda la base. */
-        $ternerosExistentes = array();
-        $st = $pdoOfi->query("SELECT upper(btrim(codigo_ternero)) FROM mregnacimientos WHERE coalesce(btrim(codigo_ternero),'') <> ''");
-        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $cod) {
-            $ternerosExistentes[$cod] = true;
-        }
-
-        try {
+            $pdoDemo->beginTransaction();
+            $pdoDemo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
             $pdoOfi->beginTransaction();
 
+            $tablasImportar = array();
             foreach ($orden as $tabla) {
-                if (!isset($mapaTablas[$tabla])) {
+                if (isset($mapaTablas[$tabla]) && in_array($mapaTablas[$tabla]['grupo'], $grupos, true)) {
+                    $tablasImportar[] = $tabla;
+                }
+            }
+
+            $pdoOfi->exec(
+                'LOCK TABLE ' . implode(', ', array_map(function ($tabla) {
+                    return '"' . str_replace('"', '""', $tabla) . '"';
+                }, $tablasImportar)) . ' IN SHARE ROW EXCLUSIVE MODE'
+            );
+
+            $st = $pdoDemo->prepare('SELECT 1 FROM mfundosxusuarios WHERE musuarios_id = ? AND mfundos_id = ? AND status = 1');
+            $st->execute(array($demoUsuarioId, $fundoDemo));
+            if (!$st->fetchColumn()) {
+                throw new RuntimeException('El fundo de origen no pertenece a la cuenta demo seleccionada.');
+            }
+
+            $st = $pdoOfi->prepare("
+                SELECT 1
+                  FROM musuarios u
+                  JOIN mfundos f ON f.user_propietario = u.id AND f.id = ?
+                  JOIN mfundosxusuarios x ON x.musuarios_id = u.id AND x.mfundos_id = f.id AND x.status = 1
+                 WHERE u.id = ? AND u.status = 1 AND f.status = 1
+            ");
+            $st->execute(array($fundoDestino, $usuarioDestino));
+            if (!$st->fetchColumn()) {
+                throw new RuntimeException('El fundo destino no pertenece al usuario oficial indicado o está inactivo.');
+            }
+
+            foreach ($tablasImportar as $tabla) {
+                if ($tabla === 'mmovimientos_rebano_detalle') {
+                    $sql = 'SELECT count(*) FROM mmovimientos_rebano_detalle d
+                             WHERE d.mmovimientos_rebano_id IN (SELECT id FROM mmovimientos_rebano WHERE mfundos_id = ?)';
+                } else {
+                    $sql = 'SELECT count(*) FROM "' . str_replace('"', '""', $tabla) . '" WHERE mfundos_id = ?';
+                }
+                $st = $pdoOfi->prepare($sql);
+                $st->execute(array($fundoDestino));
+                if ((int) $st->fetchColumn() > 0) {
+                    throw new RuntimeException('El fundo destino ya tiene registros de ' . $tabla . '. No se importó ningún dato para evitar duplicados.');
+                }
+            }
+
+            if (in_array('mregnacimientos', $tablasImportar, true)) {
+                $st = $pdoDemo->prepare("
+                    SELECT upper(btrim(codigo_ternero)) AS codigo, count(*) AS total
+                      FROM mregnacimientos
+                     WHERE mfundos_id = ? AND coalesce(btrim(codigo_ternero), '') <> ''
+                     GROUP BY upper(btrim(codigo_ternero))
+                    HAVING count(*) > 1
+                     ORDER BY codigo
+                     LIMIT 10
+                ");
+                $st->execute(array($fundoDemo));
+                $duplicadosDemo = $st->fetchAll(PDO::FETCH_COLUMN);
+                if ($duplicadosDemo) {
+                    throw new RuntimeException('La cuenta demo contiene códigos de ternero duplicados: ' . implode(', ', $duplicadosDemo) . '. No se importó ningún dato.');
+                }
+
+                $st = $pdoDemo->prepare("
+                    SELECT DISTINCT upper(btrim(codigo_ternero)) AS codigo
+                      FROM mregnacimientos
+                     WHERE mfundos_id = ?
+                       AND coalesce(btrim(codigo_ternero), '') <> ''
+                     ORDER BY codigo
+                ");
+                $st->execute(array($fundoDemo));
+                $codigosDemo = $st->fetchAll(PDO::FETCH_COLUMN);
+                $colisiones = array();
+                foreach (array_chunk($codigosDemo, 500) as $loteCodigos) {
+                    $marcas = implode(', ', array_fill(0, count($loteCodigos), '?'));
+                    $st = $pdoOfi->prepare("
+                        SELECT DISTINCT upper(btrim(codigo_ternero))
+                          FROM mregnacimientos
+                         WHERE upper(btrim(codigo_ternero)) IN ($marcas)
+                    ");
+                    $st->execute($loteCodigos);
+                    $colisiones = array_merge($colisiones, $st->fetchAll(PDO::FETCH_COLUMN));
+                }
+                if ($colisiones) {
+                    throw new RuntimeException('Hay códigos de ternero que ya existen en la cuenta oficial: ' . implode(', ', $colisiones) . '. No se importó ningún dato.');
+                }
+            }
+
+            foreach ($orden as $tabla) {
+                if (!in_array($tabla, $tablasImportar, true)) {
                     continue;
                 }
 
+                $tablaActual = $tabla;
                 $info = $mapaTablas[$tabla];
-                if (!in_array($info['grupo'], $grupos, true)) {
-                    continue;
-                }
 
                 /* --- Offset de esta tabla en el destino ---------------- */
                 $offset = (int) $pdoOfi->query('SELECT COALESCE(MAX(id), 0) FROM "' . $tabla . '"')->fetchColumn();
-                $offsets[$tabla] = $offset;
 
                 $columnasDestino = bovs_import_columnas($pdoOfi, $tabla);
                 $tiposDestino    = bovs_import_columnas_info($pdoOfi, $tabla);
@@ -878,6 +1074,10 @@ if (!function_exists('bovs_importar_procesos')) {
                     continue;
                 }
 
+                foreach ($filas as $fila) {
+                    $idMapas[$tabla][(int) $fila['id']] = (int) $fila['id'] + $offset;
+                }
+
                 $remaps = $info['remaps'];
                 $columnasInsert = array_values(array_intersect($columnasDestino, array_keys($filas[0])));
                 $lista = implode(', ', array_map(function ($c) { return '"' . $c . '"'; }, $columnasInsert));
@@ -888,21 +1088,6 @@ if (!function_exists('bovs_importar_procesos')) {
                 $insertadas = 0;
 
                 foreach ($filas as $fila) {
-                    /* Nacimiento con código de ternero ya usado: se omite
-                       el parto y también sus crías. */
-                    if ($tabla === 'mregnacimientos') {
-                        $cod = strtoupper(trim((string) $fila['codigo_ternero']));
-                        if ($cod !== '' && isset($ternerosExistentes[$cod])) {
-                            $omitidosNac[(int) $fila['id']] = true;
-                            $omitidos[] = 'Nacimiento con código de ternero ' . $cod . ' (ya existe en la cuenta oficial)';
-                            continue;
-                        }
-                    }
-
-                    if ($tabla === 'mternerosxnacimientos' && isset($omitidosNac[(int) $fila['mregnacimientos_id']])) {
-                        continue;
-                    }
-
                     $valores = array();
 
                     foreach ($columnasInsert as $col) {
@@ -915,7 +1100,10 @@ if (!function_exists('bovs_importar_procesos')) {
                         } elseif (isset($remaps[$col])) {
                             $ref = $remaps[$col];
                             if ($valor !== null && (int) $valor > 0) {
-                                $valor = (int) $valor + (isset($offsets[$ref]) ? $offsets[$ref] : 0);
+                                $referenciaId = (int) $valor;
+                                $valor = isset($idMapas[$ref][$referenciaId])
+                                    ? $idMapas[$ref][$referenciaId]
+                                    : bovs_import_resolver_referencia($pdoDemo, $pdoOfi, $ref, $referenciaId, $referenciasGlobales);
                             }
                         } elseif ($col === 'uuid_local' && $valor !== null) {
                             $valor = bovs_import_uuid();
@@ -954,11 +1142,8 @@ if (!function_exists('bovs_importar_procesos')) {
                         $stInsert->execute($valores);
                         $insertadas++;
                     } catch (PDOException $e) {
-                        /* Un duplicado no debe tumbar toda la importación:
-                           se aparta la fila y se informa. */
                         if ((string) $e->getCode() === '23505') {
-                            $omitidos[] = $tabla . ': ' . $e->getMessage();
-                            continue;
+                            throw new RuntimeException('Se detectó una clave duplicada en ' . $tabla . '. No se importó ningún dato.', 0, $e);
                         }
                         throw $e;
                     }
@@ -968,7 +1153,10 @@ if (!function_exists('bovs_importar_procesos')) {
             }
 
             /* --- Secuencias al día ------------------------------------ */
-            $pdoOfi->exec(<<<'SQL'
+            $tablasSecuenciaSQL = implode(', ', array_map(function ($tabla) {
+                return "'" . str_replace("'", "''", $tabla) . "'";
+            }, $tablasImportar));
+            $pdoOfi->exec(<<<SQL
 DO $$
 DECLARE
     r record;
@@ -979,6 +1167,7 @@ BEGIN
           FROM information_schema.columns c
          WHERE c.table_schema = 'public'
            AND c.column_default LIKE 'nextval(%'
+           AND c.table_name IN ($tablasSecuenciaSQL)
     LOOP
         seq := regexp_replace(r.column_default, '^nextval\(''([^'']+)''.*$', '\1');
         IF seq <> '' AND to_regclass(seq) IS NOT NULL THEN
@@ -992,13 +1181,21 @@ END $$;
 SQL
             );
 
+            $pdoDemo->commit();
             $pdoOfi->commit();
         } catch (Throwable $e) {
-            if ($pdoOfi->inTransaction()) {
+            if ($pdoDemo instanceof PDO && $pdoDemo->inTransaction()) {
+                $pdoDemo->rollBack();
+            }
+            if ($pdoOfi instanceof PDO && $pdoOfi->inTransaction()) {
                 $pdoOfi->rollBack();
             }
             error_log('[SOVCA import demo] Error al importar: ' . $e->getMessage());
-            return array('ok' => false, 'msg' => 'Error al importar los datos: ' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8'));
+            $msg = 'No se importó ningún dato. ' . $e->getMessage();
+            if ($e instanceof PDOException && (string) $e->getCode() === '23505') {
+                $msg = 'No se importó ningún dato: se detectó una clave duplicada' . ($tablaActual !== '' ? ' en ' . $tablaActual : '') . '.';
+            }
+            return array('ok' => false, 'msg' => htmlspecialchars($msg, ENT_QUOTES, 'UTF-8'));
         }
 
         $total = 0;
@@ -1011,7 +1208,7 @@ SQL
             'msg'      => 'Se importaron ' . $total . ' registro(s) desde la cuenta demo.',
             'total'    => $total,
             'detalle'  => $detalle,
-            'omitidos' => $omitidos
+            'omitidos' => array()
         );
     }
 }
@@ -1034,14 +1231,17 @@ if (!function_exists('bovs_import_marcar_migrada')) {
     function bovs_import_marcar_migrada($demoUsuarioId, $destinoUsuarioId, $destinoFundoId, $nota = '')
     {
         $demoUsuarioId = (int) $demoUsuarioId;
+        $destinoUsuarioId = (int) $destinoUsuarioId;
+        $destinoFundoId = (int) $destinoFundoId;
 
-        if ($demoUsuarioId <= 0) {
+        if ($demoUsuarioId <= 0 || $destinoUsuarioId <= 0 || $destinoFundoId <= 0) {
             return false;
         }
 
         try {
             $pdo = bovs_demo_pdo();
             bovs_demo_preparar($pdo);
+            $pdo->beginTransaction();
 
             $st = $pdo->prepare('
                 UPDATE demo_registros
@@ -1054,16 +1254,27 @@ if (!function_exists('bovs_import_marcar_migrada')) {
                  WHERE musuarios_id = ?
             ');
             $st->execute(array(
-                (int) $destinoUsuarioId,
-                (int) $destinoFundoId,
+                $destinoUsuarioId,
+                $destinoFundoId,
                 mb_substr((string) $nota, 0, 300),
                 $demoUsuarioId
             ));
+            if ($st->rowCount() === 0) {
+                throw new RuntimeException('No existe el registro de la cuenta demo.');
+            }
 
-            $pdo->prepare('UPDATE musuarios SET status = 0, updated = now() WHERE id = ?')->execute(array($demoUsuarioId));
+            $st = $pdo->prepare('UPDATE musuarios SET status = 0, updated = now() WHERE id = ?');
+            $st->execute(array($demoUsuarioId));
+            if ($st->rowCount() === 0) {
+                throw new RuntimeException('No se pudo desactivar el usuario demo.');
+            }
 
+            $pdo->commit();
             return true;
         } catch (Throwable $e) {
+            if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             error_log('[SOVCA import demo] No se pudo marcar la demo como migrada: ' . $e->getMessage());
             return false;
         }
@@ -1079,6 +1290,33 @@ if (!function_exists('bovs_import_cerrar_demo')) {
      */
     function bovs_import_cerrar_demo($demoUsuarioId, $nota = '')
     {
-        return bovs_import_marcar_migrada($demoUsuarioId, 0, 0, $nota);
+        $demoUsuarioId = (int) $demoUsuarioId;
+        if ($demoUsuarioId <= 0) {
+            return false;
+        }
+
+        try {
+            $pdo = bovs_demo_pdo();
+            bovs_demo_preparar($pdo);
+            $pdo->beginTransaction();
+
+            $st = $pdo->prepare('
+                UPDATE demo_registros
+                   SET cerrada = true,
+                       nota = ?
+                 WHERE musuarios_id = ?
+            ');
+            $st->execute(array(mb_substr((string) $nota, 0, 300), $demoUsuarioId));
+            $pdo->prepare('UPDATE musuarios SET status = 0, updated = now() WHERE id = ?')->execute(array($demoUsuarioId));
+
+            $pdo->commit();
+            return true;
+        } catch (Throwable $e) {
+            if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('[SOVCA import demo] No se pudo cerrar la demo: ' . $e->getMessage());
+            return false;
+        }
     }
 }

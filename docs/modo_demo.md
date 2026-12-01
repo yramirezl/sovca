@@ -373,8 +373,8 @@ acción de importar vive en cada fila.
 
 | Paso | Qué hace |
 |---|---|
-| 1 · Usuarios demo | Lista las cuentas demo con su fundo, vencimiento, estado y **qué procesos cargó** (con cantidades). Por defecto muestra solo las **activas**; el interruptor **Activos / Todos** permite ver vencidas, inactivas e importadas. Cada fila tiene la acción **Importar cuenta demo** (y el botón para cerrar la demo sin importar datos). |
-| 2 · Cuenta oficial | Crea el usuario productor, su fundo, el plan y la suscripción comprada (misma política de contraseña del sistema). |
+| 1 · Usuarios demo | Lista las cuentas demo con su fundo, vencimiento, estado y **qué procesos cargó** (con cantidades). Por defecto muestra solo las **activas**; el interruptor **Activos / Todos** permite ver vencidas, inactivas e importadas. También permite recuperar una cuenta cerrada que conserve datos y no tenga una migración oficial completa. |
+| 2 · Cuenta oficial | Crea el usuario productor, su fundo, el plan y la suscripción comprada (misma política de contraseña del sistema), o recupera esa cuenta si una importación anterior quedó pendiente. |
 | 3 · Importar datos | Muestra los procesos con su cantidad; se marcan los que se quieren conservar y se copian. |
 
 Si el administrador decide **no importar** nada, con el botón de la papelera
@@ -392,6 +392,10 @@ Si el administrador decide **no importar** nada, con el botón de la papelera
   offset de la tabla referenciada.
 - `uuid_local` se **regenera** (tiene índice único) y `user_create`/
   `user_modify` pasan al usuario oficial.
+- Antes de copiar se valida que el usuario y el fundo destino estén vinculados,
+  que las tablas seleccionadas estén vacías para ese fundo y que no haya
+  códigos de ternero repetidos. Si una clave única choca, se revierte toda la
+  importación: no se omiten filas ni se deja una copia parcial.
 - Al terminar se **ajustan las secuencias** para que la app siga insertando.
 - Todo va en **una transacción**: si algo falla, no queda nada a medias.
 
@@ -405,8 +409,8 @@ importan también los animales (y sus catálogos) para que los datos tengan
 sentido. Esas dependencias se agregan solas.
 
 **Caso especial**: `mregnacimientos.codigo_ternero` es único en toda la base.
-Si el código de un ternero del demo ya existe en la cuenta oficial, ese parto
-(y sus crías) se omite y se informa en el resultado de la importación.
+Si el código de un ternero del demo ya existe en la cuenta oficial, se cancela
+la importación completa y no se modifica ningún registro del fundo destino.
 
 ### Cerrar la demo al importar
 

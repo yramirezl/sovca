@@ -377,7 +377,8 @@ VerificarAdmin($_SESSION['rolx']);
             + '</tr></thead><tbody>';
 
         $.each(VISIBLES, function (i, d) {
-            var puede = (d.estado === 'activa' || d.estado === 'vencida');
+            var puede = (d.estado === 'activa' || d.estado === 'vencida')
+                || (d.estado === 'cerrada' && !d.migracion_completa && Number(d.total_registros) > 0);
 
             html += '<tr>'
                 + '<td data-label="Usuario"><span class="imp-user">' + escapeHtml(d.username) + '</span>'
@@ -471,6 +472,7 @@ VerificarAdmin($_SESSION['rolx']);
             cache: false,
             data: {
                 action: 'crear_cuenta',
+                demo_usuario_id: ACTUAL.usuario_id,
                 nombre: $('#cu_nombre').val(),
                 email: $('#cu_email').val(),
                 usuario: $('#cu_usuario').val(),
@@ -491,7 +493,9 @@ VerificarAdmin($_SESSION['rolx']);
             }
 
             CUENTA = d;
-            mensaje('ok', 'Cuenta oficial <strong>' + escapeHtml($('#cu_usuario').val()) + '</strong> creada. Vigencia hasta ' + fecha(d.caduca) + '.');
+            mensaje('ok', escapeHtml(d.msg || 'Cuenta oficial creada.')
+                + ' <strong>' + escapeHtml($('#cu_usuario').val()) + '</strong>'
+                + (d.caduca ? ' Vigencia hasta ' + fecha(d.caduca) + '.' : ''));
             abrirProcesos();
         }).fail(function () {
             $b.prop('disabled', false);

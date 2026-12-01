@@ -110,6 +110,7 @@ switch ($action) {
     case 'crear_cuenta':
 
         $resultado = bovs_import_crear_cuenta(array(
+            'demo_usuario_id' => isset($_POST['demo_usuario_id']) ? $_POST['demo_usuario_id'] : 0,
             'nombre'          => isset($_POST['nombre']) ? $_POST['nombre'] : '',
             'email'           => isset($_POST['email']) ? $_POST['email'] : '',
             'usuario'         => isset($_POST['usuario']) ? $_POST['usuario'] : '',
@@ -147,6 +148,7 @@ switch ($action) {
         }
 
         $resultado = bovs_importar_procesos(array(
+            'demo_usuario_id' => $demoUsuarioId,
             'fundo_demo'      => $fundoDemo,
             'fundo_destino'   => $fundoDestino,
             'usuario_destino' => $usuarioDest,
@@ -154,14 +156,19 @@ switch ($action) {
         ));
 
         if (!empty($resultado['ok'])) {
-            bovs_import_marcar_migrada(
+            $marcada = bovs_import_marcar_migrada(
                 $demoUsuarioId,
                 $usuarioDest,
                 $fundoDestino,
                 'Importado a la cuenta oficial #' . $usuarioDest . ' por el administrador #' . $uid
             );
 
-            $resultado['msg'] .= ' La cuenta demo <strong>' . htmlspecialchars($demoUser, ENT_QUOTES, 'UTF-8') . '</strong> quedó cerrada.';
+            if ($marcada) {
+                $resultado['msg'] .= ' La cuenta demo <strong>' . htmlspecialchars($demoUser, ENT_QUOTES, 'UTF-8') . '</strong> quedó cerrada.';
+            } else {
+                $resultado['ok'] = false;
+                $resultado['msg'] = 'Los datos se importaron, pero no se pudo cerrar la cuenta demo. No repitas la importación; solicita que se revise el estado de la cuenta.';
+            }
         }
 
         imp_responder($resultado);
