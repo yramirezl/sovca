@@ -24,14 +24,14 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-$__rol = (int)(isset($_SESSION['rolx']) ? $_SESSION['rolx'] : 0);
+$__rol = (int) (isset($_SESSION['rolx']) ? $_SESSION['rolx'] : 0);
 if (!in_array($__rol, array(1, 4), true)) {
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode(array());
     exit;
 }
 
-$dias = isset($_GET['dias']) ? (int)$_GET['dias'] : 30;
+$dias = isset($_GET['dias']) ? (int) $_GET['dias'] : 7;
 if ($dias < 0) {
     $dias = 0;
 }
@@ -129,22 +129,22 @@ SELECT u.id                                AS musuarios_id,
  ORDER BY (a.ultima IS NULL), a.ultima DESC NULLS LAST, u.username
 ";
 
-$filas = bovs_cx_q($sql, array((string)$periodo));
+$filas = bovs_cx_q($sql, array((string) $periodo));
 
 $hoy = new DateTime('now', new DateTimeZone('America/Caracas'));
 $hoy->setTime(0, 0, 0);
 
 $resultado = array();
 foreach ($filas as $f) {
-    $total   = (int)$f['total'];
-    $diasAct = (int)$f['dias_activos'];
+    $total = (int) $f['total'];
+    $diasAct = (int) $f['dias_activos'];
 
     /* Frecuencia: cada cuántos días entra realmente.
        Se mide entre el primer y el último día activo; con un solo día
        activo no hay intervalo que promediar. */
     $frecuencia = null;
     if ($diasAct > 1) {
-        $ventana = (int)$f['dias_ventana'];
+        $ventana = (int) $f['dias_ventana'];
         if ($ventana > 0) {
             $frecuencia = round($ventana / ($diasAct - 1), 1);
         }
@@ -157,7 +157,7 @@ foreach ($filas as $f) {
     if (!empty($f['ultima_dia'])) {
         $ultima = new DateTime($f['ultima_dia'], new DateTimeZone('America/Caracas'));
         $ultima->setTime(0, 0, 0);
-        $diasSinEntrar = (int)$hoy->diff($ultima)->days;
+        $diasSinEntrar = (int) $hoy->diff($ultima)->days;
     }
 
     if ($total === 0) {
@@ -173,35 +173,35 @@ foreach ($filas as $f) {
     }
 
     $resultado[] = array(
-        'musuarios_id'    => (int)$f['musuarios_id'],
-        'username'        => (string)$f['username'],
-        'nombre'          => (string)$f['nombre'],
-        'total'           => $total,
-        'dias_activos'    => $diasAct,
-        'duracion_prom'   => ($f['duracion_prom'] === null ? null : (int)$f['duracion_prom']),
+        'musuarios_id' => (int) $f['musuarios_id'],
+        'username' => (string) $f['username'],
+        'nombre' => (string) $f['nombre'],
+        'total' => $total,
+        'dias_activos' => $diasAct,
+        'duracion_prom' => ($f['duracion_prom'] === null ? null : (int) $f['duracion_prom']),
         'duracion_prom_txt' => bovs_cx_duracion_texto($f['duracion_prom']),
-        'duracion_total'  => ($f['duracion_total'] === null ? null : (int)$f['duracion_total']),
+        'duracion_total' => ($f['duracion_total'] === null ? null : (int) $f['duracion_total']),
         'duracion_total_txt' => bovs_cx_duracion_texto($f['duracion_total']),
-        'sesiones_medidas' => (int)$f['sesiones_medidas'],
-        'en_linea'        => (int)$f['en_linea'],
-        'ultima_actividad' => (string)$f['ultima_actividad'],
-        'ultima_duracion' => ($f['ultima_duracion'] === null ? null : (int)$f['ultima_duracion']),
+        'sesiones_medidas' => (int) $f['sesiones_medidas'],
+        'en_linea' => (int) $f['en_linea'],
+        'ultima_actividad' => (string) $f['ultima_actividad'],
+        'ultima_duracion' => ($f['ultima_duracion'] === null ? null : (int) $f['ultima_duracion']),
         'ultima_duracion_txt' => bovs_cx_duracion_texto($f['ultima_duracion']),
-        'frecuencia'      => $frecuencia,
-        'por_dia'         => $porDia,
-        'ips'             => (int)$f['ips'],
-        'paises'          => (int)$f['paises'],
-        'primera'         => $f['primera'],
-        'ultima'          => $f['ultima'],
+        'frecuencia' => $frecuencia,
+        'por_dia' => $porDia,
+        'ips' => (int) $f['ips'],
+        'paises' => (int) $f['paises'],
+        'primera' => $f['primera'],
+        'ultima' => $f['ultima'],
         'dias_sin_entrar' => $diasSinEntrar,
-        'ultima_ip'       => $f['ultima_ip'],
-        'ultimo_pais'     => $f['ultimo_pais'],
-        'ultima_ciudad'   => $f['ultima_ciudad'],
-        'ubicacion'       => bovs_geo_etiqueta($f['ultimo_pais'], $f['ultima_ciudad']),
-        'estado'          => $estado,
-        'sesion_estado'   => (string)$f['sesion_estado'],
-        'sesion_historial_id' => ($f['sesion_historial_id'] === null ? null : (int)$f['sesion_historial_id']),
-        'sesion_cierre_at'    => $f['sesion_cierre_at'],
+        'ultima_ip' => $f['ultima_ip'],
+        'ultimo_pais' => $f['ultimo_pais'],
+        'ultima_ciudad' => $f['ultima_ciudad'],
+        'ubicacion' => bovs_geo_etiqueta($f['ultimo_pais'], $f['ultima_ciudad']),
+        'estado' => $estado,
+        'sesion_estado' => (string) $f['sesion_estado'],
+        'sesion_historial_id' => ($f['sesion_historial_id'] === null ? null : (int) $f['sesion_historial_id']),
+        'sesion_cierre_at' => $f['sesion_cierre_at'],
     );
 }
 

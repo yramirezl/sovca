@@ -19,18 +19,18 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-$__rol = (int)(isset($_SESSION['rolx']) ? $_SESSION['rolx'] : 0);
+$__rol = (int) (isset($_SESSION['rolx']) ? $_SESSION['rolx'] : 0);
 if (!in_array($__rol, array(1, 4), true)) {
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode(array());
     exit;
 }
 
-$dias = isset($_GET['dias']) ? (int)$_GET['dias'] : 30;
+$dias = isset($_GET['dias']) ? (int) $_GET['dias'] : 7;
 if ($dias < 0) {
     $dias = 0;
 }
-$usuario = isset($_GET['usuario']) ? (int)$_GET['usuario'] : 0;
+$usuario = isset($_GET['usuario']) ? (int) $_GET['usuario'] : 0;
 $limite = 3000;   // techo de seguridad para no enviar payloads enormes
 
 $sql = "SELECT h.id,
@@ -87,38 +87,38 @@ if ($usuario > 0) {
 }
 if ($dias > 0) {
     $sql .= " AND h.fecha >= now() - (? || ' days')::interval";
-    $params[] = (string)$dias;
+    $params[] = (string) $dias;
 }
 
-$sql .= " ORDER BY h.fecha DESC, h.id DESC LIMIT " . (int)$limite;
+$sql .= " ORDER BY h.fecha DESC, h.id DESC LIMIT " . (int) $limite;
 
 $filas = bovs_cx_q($sql, $params);
 
 $resultado = array();
 foreach ($filas as $f) {
     $resultado[] = array(
-        'id'             => (int)$f['id'],
-        'fecha'          => $f['fecha'],
-        'username'       => $f['username'],
-        'nombre'         => $f['nombre'],
-        'ip'             => $f['ip'],
-        'pais'           => $f['pais'],
-        'ciudad'         => $f['ciudad'],
-        'region'         => $f['region'],
-        'user_agent'     => $f['user_agent'],
-        'ubicacion'      => bovs_geo_etiqueta($f['pais'], $f['ciudad']),
-        'dispositivo'    => bovs_cx_dispositivo($f['user_agent']),
-        'origen'         => $f['origen'],
-        'usuario_activo' => (int)$f['usuario_activo'],
-        'inicio'         => $f['inicio'],
+        'id' => (int) $f['id'],
+        'fecha' => $f['fecha'],
+        'username' => $f['username'],
+        'nombre' => $f['nombre'],
+        'ip' => $f['ip'],
+        'pais' => $f['pais'],
+        'ciudad' => $f['ciudad'],
+        'region' => $f['region'],
+        'user_agent' => $f['user_agent'],
+        'ubicacion' => bovs_geo_etiqueta($f['pais'], $f['ciudad']),
+        'dispositivo' => bovs_cx_dispositivo($f['user_agent']),
+        'origen' => $f['origen'],
+        'usuario_activo' => (int) $f['usuario_activo'],
+        'inicio' => $f['inicio'],
         'ultima_actividad' => $f['ultima_actividad'],
-        'fin'            => $f['fin'],
-        'duracion_seg'   => ($f['duracion_seg'] === null ? null : (int)$f['duracion_seg']),
-        'duracion_txt'   => bovs_cx_duracion_texto($f['duracion_seg']),
-        'estado'         => $f['estado'],
-        'estado_en'      => $f['estado_en'],
-        'cerrada_por'    => $f['cerrada_por'],
-        'ultima_ruta'    => $f['ultima_ruta'],
+        'fin' => $f['fin'],
+        'duracion_seg' => ($f['duracion_seg'] === null ? null : (int) $f['duracion_seg']),
+        'duracion_txt' => bovs_cx_duracion_texto($f['duracion_seg']),
+        'estado' => $f['estado'],
+        'estado_en' => $f['estado_en'],
+        'cerrada_por' => $f['cerrada_por'],
+        'ultima_ruta' => $f['ultima_ruta'],
     );
 }
 
