@@ -113,7 +113,7 @@ $sexo_txt = ($rs->sexo == 1) ? 'HEMBRA' : (($rs->sexo == 2) ? 'MACHO' : 'N/D');
 $est_map  = [1 => 'ACTIVO', 2 => 'DONADOR ACTIVO', 3 => 'DONADOR',
              4 => 'DONADORA ACTIVO', 5 => 'DONADORA'];
 $est_txt  = isset($est_map[$rs->estatus_animal]) ? $est_map[$rs->estatus_animal] : 'No Definido';
-$apt_map  = [1 => 'LECHE', 2 => 'CARNE', 3 => 'DOBLE PROPÓSITO'];
+$apt_map  = [1 => 'CARNE', 2 => 'LECHE', 3 => 'DOBLE PROPÓSITO'];
 $apt_txt  = isset($apt_map[$rs->aptitud]) ? $apt_map[$rs->aptitud] : '-';
 
 $foto_path = '';

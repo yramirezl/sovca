@@ -1119,7 +1119,6 @@ const Reportes = {
       1: 'Carne',
       2: 'Leche',
       3: 'Doble proposito',
-      4: 'Reproductor',
     };
     return mapa[Number(valor)] || `Aptitud ${valor || 'sin dato'}`;
   },
@@ -1202,12 +1201,19 @@ const Reportes = {
 
   async obtenerResumenPorAptitud(filtros = {}) {
     const animales = await Db.obtenerTodos('animales');
+    const aptitudes = await Db.obtenerCatalogo('aptitudes');
+    const nombreAptitud = (id) => {
+      const item = (aptitudes || []).find((aptitud) =>
+        String(aptitud.id) === String(id)
+      );
+      return item ? item.nombre : this.etiquetaAptitud(id);
+    };
     let resultado = animales.filter((animal) => {
       if (filtros.sexo && String(animal.sexo) !== String(filtros.sexo)) return false;
       if (filtros.aptitud && String(animal.aptitud || '') !== String(filtros.aptitud)) return false;
       return true;
     }).map((animal) => ({
-      aptitud: this.etiquetaAptitud(animal.aptitud),
+      aptitud: nombreAptitud(animal.aptitud),
       sexo: this.etiquetaSexo(animal.sexo),
       total: 1,
     }));

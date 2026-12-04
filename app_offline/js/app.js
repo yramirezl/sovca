@@ -2301,10 +2301,6 @@ function construirControlFiltro(clave, contexto = 'general') {
           <span>${escaparHtml(etiqueta)}</span>
           <select ${valorBase} style="min-width:150px; padding:6px 8px; border:1px solid #d0d5dd; border-radius:8px;">
             <option value="">Todas</option>
-            <option value="1">Carne</option>
-            <option value="2">Leche</option>
-            <option value="3">Doble propósito</option>
-            <option value="4">Reproductor</option>
           </select>
         </label>
       `;
@@ -2330,6 +2326,26 @@ async function poblarSelectsLoteEnReportes(card) {
       const opcion = document.createElement('option');
       opcion.value = String(lote.id);
       opcion.textContent = lote.nombre || `Lote ${lote.id}`;
+      select.appendChild(opcion);
+    }
+    if (valorPrevio && [...select.options].some((o) => o.value === valorPrevio)) {
+      select.value = valorPrevio;
+    }
+  });
+}
+
+async function poblarSelectsAptitudEnReportes(card) {
+  const selects = card.querySelectorAll('select[data-reporte-input="aptitud"]');
+  if (!selects.length) return;
+
+  const aptitudes = await Db.obtenerCatalogo('aptitudes');
+  selects.forEach((select) => {
+    const valorPrevio = select.value;
+    while (select.options.length > 1) select.remove(1);
+    for (const aptitud of aptitudes) {
+      const opcion = document.createElement('option');
+      opcion.value = String(aptitud.id);
+      opcion.textContent = aptitud.nombre || `Aptitud ${aptitud.id}`;
       select.appendChild(opcion);
     }
     if (valorPrevio && [...select.options].some((o) => o.value === valorPrevio)) {
@@ -2661,6 +2677,7 @@ async function renderizarListaReportesInterna() {
 
     await inicializarBuscadorAnimales(card);
     await poblarSelectsLoteEnReportes(card);
+    await poblarSelectsAptitudEnReportes(card);
 
     card.addEventListener('click', () => {
       mostrarFiltrosReporte(reporte.code);
@@ -4497,6 +4514,7 @@ function formatearFechaHora(valor) {
 async function poblarSelectsCatalogos() {
   await poblarSelect('campo-raza', await Db.obtenerCatalogo('razas'), 'Selecciona…');
   await poblarSelect('campo-aptitud', await Db.obtenerCatalogo('aptitudes'), 'Selecciona…');
+  await poblarSelect('reporte-aptitud', await Db.obtenerCatalogo('aptitudes'), 'Todas');
   await poblarSelect('campo-servicio', await Db.obtenerCatalogo('tipos_servicio'), 'Selecciona...');
   await poblarSelect('campo-lote', await Db.obtenerCatalogo('lotes'), 'Sin asignar');
   await poblarEstatusAnimalPorSexo();
