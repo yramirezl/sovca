@@ -60,6 +60,7 @@ require_once('../../lib/general/Herramientas.class.php');
 include_once('../../lib/utiles.php');
 include_once('../../lib/funciones.php');
 require_once('../../lib/animal_codigo_helper.php');
+require_once(__DIR__ . '/../../../lib/servicio_ciclo_helper.php');
 
 #[\AllowDynamicProperties]
 class pdfreporte extends fpdf
@@ -73,6 +74,7 @@ class pdfreporte extends fpdf
     var $totales_hembra  = array();
     var $detalle_hembra  = array();
     var $partos_hembra   = array();
+    var $numeracion_servicios = array();
 
     /* Cachés del reporte de machos */
     var $totales_macho   = array();
@@ -482,6 +484,14 @@ class pdfreporte extends fpdf
         }
         $in = implode(',', $lista);
 
+        /* Numeración efectiva de todo el historial. */
+        $sql_historial = "select id, codigo_rgb_id_animal_hembra, parto, nro_servicio
+                            from mregservicios
+                           where mfundos_id=" . (int) $this->mfundos_id . "
+                             and codigo_rgb_id_animal_hembra IN ($in) and status=1
+                           order by codigo_rgb_id_animal_hembra, f_servicio asc nulls first, id asc;";
+        $this->numeracion_servicios = bovs_numerar_servicios_historial($this->filas($sql_historial));
+
         /* --- Totales por hembra --- */
         $sql = "SELECT codigo_rgb_id_animal_hembra,
                    count(*) FILTER (WHERE status=1)                              AS total_servicio,
@@ -507,7 +517,8 @@ class pdfreporte extends fpdf
         }
 
         /* --- Detalle de servicios --- */
-        $sql = "SELECT a.codigo_rgb_id_animal_hembra        AS hembra,
+        $sql = "SELECT a.id AS servicio_id,
+                   a.codigo_rgb_id_animal_hembra        AS hembra,
                    to_char(a.f_servicio, 'DD-MM-YYYY')    AS f_servicio,
                    to_char(a.f_ultimo_parto, 'DD-MM-YYYY') AS f_ultimo_parto,
                    to_char(a.fecha_parto, 'DD-MM-YYYY')   AS fecha_parto,
@@ -1177,7 +1188,7 @@ class pdfreporte extends fpdf
                     $this->SetFont('ARIAL', 'B', '10');
                     $this->SetJump(6);
 
-                    $this->RowMFillColor(array(__pdf_txt('Fecha'), __pdf_txt('# Servicio'), 'Tipo de Servicio', __pdf_txt('Estado Fisiológico'), __pdf_txt('Fecha del Último Parto '), __pdf_txt('DNP'), __pdf_txt('IES'), __pdf_txt('Parió?'), __pdf_txt('IEP')), true);
+                    $this->RowMFillColor(array(__pdf_txt('Fecha'), __pdf_txt('Ciclo / Servicio'), 'Tipo de Servicio', __pdf_txt('Estado Fisiológico'), __pdf_txt('Fecha del Último Parto '), __pdf_txt('DNP'), __pdf_txt('IES'), __pdf_txt('Parió?'), __pdf_txt('IEP')), true);
 
                     $servicios = $this->detalleHembra($cod_hembra);
 
@@ -1197,14 +1208,18 @@ class pdfreporte extends fpdf
                             $this->SetBorder(true);
                             $this->SetFont('ARIAL', 'B', '10');
                             $this->SetJump(6);
-                            $this->RowMFillColor(array(__pdf_txt('Fecha'), __pdf_txt('# Servicio'), 'Tipo de Servicio', __pdf_txt('Estado Fisiológico'), __pdf_txt('Fecha del Último Parto '), __pdf_txt('DNP'), __pdf_txt('IES'), __pdf_txt('Parió?'), __pdf_txt('IEP')), true);
+                            $this->RowMFillColor(array(__pdf_txt('Fecha'), __pdf_txt('Ciclo / Servicio'), 'Tipo de Servicio', __pdf_txt('Estado Fisiológico'), __pdf_txt('Fecha del Último Parto '), __pdf_txt('DNP'), __pdf_txt('IES'), __pdf_txt('Parió?'), __pdf_txt('IEP')), true);
                             $this->SetFillColor(148, 247, 224);
                             $this->SetJump(8);
                         }
 
                         $fecha_ultimo_parto = $data_Deta_Serv['f_ultimo_parto'];
                         $f_servicio         = $data_Deta_Serv['f_servicio'];
-                        $nro_servicio       = $data_Deta_Serv['nro_servicio'];
+                        $id_servicio_det    = (int) $data_Deta_Serv['servicio_id'];
+                        $numeracion_det     = isset($this->numeracion_servicios[$cod_hembra][$id_servicio_det])
+                            ? $this->numeracion_servicios[$cod_hembra][$id_servicio_det]
+                            : array('ciclo_reproductivo' => 0, 'nro_servicio' => $data_Deta_Serv['nro_servicio']);
+                        $nro_servicio       = $numeracion_det['ciclo_reproductivo'] . ' / ' . $numeracion_det['nro_servicio'];
                         $estado_fisiologico = $data_Deta_Serv['estado_fisiologico'];
                         $tipo_servicio      = $data_Deta_Serv['tipo_servicio'];
                         $pario              = $data_Deta_Serv['pario'];

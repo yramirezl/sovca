@@ -607,7 +607,7 @@ const Reportes = {
       arete: animal.nro_arete || '—',
       // OJO: en este sistema sexo 1 = HEMBRA y 2 = MACHO (igual que el
       // formulario del animal y la API). Antes esta línea los tenía
-      // invertidos y el reporte mostraba las vacas como machos.
+      // invertidos y el reporte mostraba las hembras como machos.
       sexo: this.etiquetaSexo(animal.sexo),
       estado: animal.estado_sync || 'sincronizado',
       sexoValor: Number(animal.sexo),
@@ -1389,17 +1389,64 @@ const Reportes = {
     return 'Mas de 72 meses';
   },
 
+  /**
+   * Numera los servicios locales como la web: ciclo por parto y número de
+   * intento dentro del ciclo. Sirve para reportes aunque el equipo tenga
+   * descargados registros viejos con nro_servicio repetido en 1.
+   */
+  numeracionServicios(servicios) {
+    const mapa = new Map();
+    const grupos = new Map();
+
+    (servicios || [])
+      .filter((servicio) => Number(servicio.status ?? 1) === 1)
+      .forEach((servicio) => {
+        const codigo = String(servicio.codigo_rgb_id_animal_hembra || '').trim();
+        if (!codigo) return;
+        if (!grupos.has(codigo)) grupos.set(codigo, []);
+        grupos.get(codigo).push(servicio);
+      });
+
+    grupos.forEach((filas) => {
+      filas.sort((a, b) => String(a.f_servicio || a.created || '').localeCompare(String(b.f_servicio || b.created || ''))
+        || Number(a.id || 0) - Number(b.id || 0));
+
+      let partos = 0;
+      let numero = 0;
+      filas.forEach((servicio) => {
+        numero++;
+        const guardado = Number(servicio.nro_servicio || 0);
+        if (guardado > numero) numero = guardado;
+        const clave = servicio.uuid_local || String(servicio.id || '');
+        if (clave) {
+          mapa.set(clave, {
+            ciclo_reproductivo: partos + 1,
+            nro_servicio: numero,
+          });
+        }
+        if (Number(servicio.parto) === 1) {
+          partos++;
+          numero = 0;
+        }
+      });
+    });
+
+    return mapa;
+  },
+
   /** HEMBRAS SERVIDAS: servicios del rango con tipo, macho y parto. */
   async obtenerHembrasServidas(filtros = {}) {
     const servicios = await Db.obtenerTodos('servicios');
     const tipos = await Db.obtenerCatalogo('tipos_servicio');
     const mapaTipos = new Map((tipos || []).map((tipo) => [String(tipo.id), tipo.nombre || `Tipo ${tipo.id}`]));
+    const numeracion = this.numeracionServicios(servicios);
     const hoy = new Date().toISOString().slice(0, 10);
 
     const filas = servicios
       .filter((servicio) => Number(servicio.status ?? 1) === 1)
       .map((servicio) => {
         const fecha = String(servicio.f_servicio || '').slice(0, 10);
+        const num = numeracion.get(servicio.uuid_local || String(servicio.id || '')) || {};
         return {
           hembra: String(servicio.codigo_rgb_id_animal_hembra || '').trim() || '—',
           fecha,
@@ -1408,7 +1455,8 @@ const Reportes = {
           tipoValor: servicio.mservicios_id ? String(servicio.mservicios_id) : '',
           macho: servicio.codigo_rgb_id_animal_macho
             || (servicio.codigo_rgb_id_animal_dona ? `Donadora ${servicio.codigo_rgb_id_animal_dona}` : '—'),
-          nro: servicio.nro_servicio ?? '—',
+          ciclo: num.ciclo_reproductivo ?? servicio.ciclo_reproductivo ?? '—',
+          nro: num.nro_servicio ?? servicio.nro_servicio ?? '—',
           parto: Number(servicio.parto) === 1 ? 'Si' : 'No',
           partoValor: Number(servicio.parto) === 1,
           dias: fecha ? this.diasEntreFechas(hoy, fecha) : null,
@@ -2469,6 +2517,7 @@ const Reportes = {
                 <th>Fecha del servicio</th>
                 <th>Tipo</th>
                 <th>Macho / donadora</th>
+                <th>Ciclo</th>
                 <th>Nro. servicio</th>
                 <th>Dias transcurridos</th>
                 <th>Parto</th>
@@ -2481,11 +2530,12 @@ const Reportes = {
                   <td>${htmlEscapar(formatearFechaReporte(fila.fecha))}</td>
                   <td>${htmlEscapar(fila.tipo)}</td>
                   <td>${htmlEscapar(fila.macho)}</td>
+                  <td>${htmlEscapar(fila.ciclo)}</td>
                   <td>${htmlEscapar(fila.nro)}</td>
                   <td>${htmlEscapar(fila.dias !== null && fila.dias !== undefined ? fila.dias : '—')}</td>
                   <td>${htmlEscapar(fila.parto)}</td>
                 </tr>
-              `).join('') || '<tr><td colspan="7">Sin registros</td></tr>'}
+              `).join('') || '<tr><td colspan="8">Sin registros</td></tr>'}
             </tbody>
           </table>
         `;

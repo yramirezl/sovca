@@ -35,6 +35,9 @@ require_once __DIR__ . '/../lib/fecha_secado_helper.php';
 require_once __DIR__ . '/../lib/especie_helper.php';
 require_once __DIR__ . '/../lib/edad_hembra_helper.php';
 require_once __DIR__ . '/../lib/arete_helper.php';
+require_once __DIR__ . '/../lib/nacimiento_codigo_helper.php';
+require_once __DIR__ . '/../lib/validacion_fechas_helper.php';
+require_once __DIR__ . '/../lib/servicio_ciclo_helper.php';
 require_once __DIR__ . '/../models/Musuario.php';
 require_once __DIR__ . '/../models/Vusuario.php';
 require_once __DIR__ . '/../models/MregnacimientoSync.php';
@@ -180,8 +183,10 @@ function accion_pull(array $input, array $usuario): void
     foreach ($filas as $fila) {
         $marcaTiempo = $fila['updated'] ?? $fila['created'];
         $idFila = (int) ($fila['id'] ?? 0);
-        if ($marcaTiempo > $siguienteMarca
-            || ($marcaTiempo === $siguienteMarca && $idFila > $siguienteId)) {
+        if (
+            $marcaTiempo > $siguienteMarca
+            || ($marcaTiempo === $siguienteMarca && $idFila > $siguienteId)
+        ) {
             $siguienteMarca = $marcaTiempo;
             $siguienteId = $idFila;
         }
@@ -191,12 +196,12 @@ function accion_pull(array $input, array $usuario): void
     // normal y no se registra (ver SyncLogger::volcar); uno que trae datos
     // deja constancia de qué módulo y cuántos registros bajaron.
     \Api\SyncLogger::anotar([
-        'accion'  => 'pull',
-        'modulo'  => $modulo,
-        'total'   => count($filas),
-        'exitos'  => count($filas),
+        'accion' => 'pull',
+        'modulo' => $modulo,
+        'total' => count($filas),
+        'exitos' => count($filas),
         'mensaje' => 'Descarga de ' . \Api\SyncLogger::etiquetaModulo($modulo)
-                   . ': ' . count($filas) . ' registro(s)',
+            . ': ' . count($filas) . ' registro(s)',
     ]);
 
     \Api\ApiResponse::ok([
@@ -260,13 +265,13 @@ function accion_push(array $input, array $usuario): void
         if ($tipo === 'conflicto' || $tipo === 'error') {
             $cambioOrigen = isset($cambios[$indice]) ? $cambios[$indice] : [];
             \Api\SyncLogger::itemFallido([
-                'tipo'       => $tipo,
-                'modulo'     => $modulo,
+                'tipo' => $tipo,
+                'modulo' => $modulo,
                 'referencia' => referencia_cambio($cambioOrigen, $modulo),
                 'uuid_local' => isset($resultado['uuid_local']) ? $resultado['uuid_local'] : null,
-                'mensaje'    => isset($resultado['mensaje']) ? $resultado['mensaje']
-                                : ($tipo === 'conflicto' ? 'Conflicto de versión: el registro cambió en el servidor.' : ''),
-                'codigo'     => isset($resultado['tipo']) ? $resultado['tipo'] : '',
+                'mensaje' => isset($resultado['mensaje']) ? $resultado['mensaje']
+                    : ($tipo === 'conflicto' ? 'Conflicto de versión: el registro cambió en el servidor.' : ''),
+                'codigo' => isset($resultado['tipo']) ? $resultado['tipo'] : '',
             ]);
         }
     }
@@ -281,13 +286,13 @@ function accion_push(array $input, array $usuario): void
     }
 
     \Api\SyncLogger::anotar([
-        'accion'      => 'push',
-        'modulo'      => $modulo,
-        'total'       => count($cambios),
-        'exitos'      => $exitos,
-        'conflictos'  => $conflictos,
-        'errores'     => $errores,
-        'mensaje'     => $mensajeResumen,
+        'accion' => 'push',
+        'modulo' => $modulo,
+        'total' => count($cambios),
+        'exitos' => $exitos,
+        'conflictos' => $conflictos,
+        'errores' => $errores,
+        'mensaje' => $mensajeResumen,
     ]);
 
     \Api\ApiResponse::ok([
@@ -436,10 +441,10 @@ function accion_subir_foto(array $input, array $usuario): void
     )->fetch();
 
     \Api\SyncLogger::anotar([
-        'accion'  => 'subir_foto',
-        'modulo'  => 'fotos',
-        'total'   => 1,
-        'exitos'  => 1,
+        'accion' => 'subir_foto',
+        'modulo' => 'fotos',
+        'total' => 1,
+        'exitos' => 1,
         'mensaje' => 'Foto de ' . $codigo . ' subida correctamente',
     ]);
 
@@ -487,7 +492,9 @@ function verificar_vinculo_dispositivo(array $input, array $usuario, string $mod
     $vinculo = \UsuarioDispositivoOffline::find('first', [
         'conditions' => [
             'dispositivo_id = ? and musuarios_id = ? and mfundos_id = ? and status = 1',
-            $dispositivoId, $usuario['usuario_id'], $usuario['fundo_id'],
+            $dispositivoId,
+            $usuario['usuario_id'],
+            $usuario['fundo_id'],
         ],
     ]);
 
@@ -504,11 +511,11 @@ function verificar_vinculo_dispositivo(array $input, array $usuario, string $mod
     // El resumen de sincronizaciones muestra el nombre y el modo reales
     // del equipo, tomados del vínculo validado en esta misma petición.
     \Api\SyncLogger::anotar([
-        'dispositivo_id'     => $dispositivoId,
+        'dispositivo_id' => $dispositivoId,
         'nombre_dispositivo' => $vinculo->nombre_dispositivo,
-        'modo_offline'       => $modo,
-        'musuarios_id'       => (int) $vinculo->musuarios_id,
-        'mfundos_id'         => (int) $vinculo->mfundos_id,
+        'modo_offline' => $modo,
+        'musuarios_id' => (int) $vinculo->musuarios_id,
+        'mfundos_id' => (int) $vinculo->mfundos_id,
     ]);
 
     if ($modoRequerido === 'escritura' && $modo !== 'gestion') {
@@ -616,33 +623,33 @@ function mensaje_error_guardado(\Throwable $e): string
 
     if (preg_match('/null value in column "([a-z_0-9]+)"/i', $detalle, $m)) {
         return 'Falta un dato obligatorio («' . $m[1] . '») en este registro. '
-             . 'Complételo en el equipo y vuelva a sincronizar.';
+            . 'Complételo en el equipo y vuelva a sincronizar.';
     }
     if (preg_match('/value too long for type character varying\((\d+)\)/i', $detalle, $m)) {
         return 'Un dato de este registro es más largo de lo que acepta el servidor (máximo '
-             . $m[1] . ' caracteres). Corríjalo en el equipo y vuelva a sincronizar.';
+            . $m[1] . ' caracteres). Corríjalo en el equipo y vuelva a sincronizar.';
     }
     if (stripos($detalle, 'violates foreign key constraint') !== false) {
         return 'Este registro usa un dato que no existe en el servidor (animal, tipo de servicio o raza). '
-             . 'Revíselo en el equipo y vuelva a sincronizar.';
+            . 'Revíselo en el equipo y vuelva a sincronizar.';
     }
     if (stripos($detalle, 'duplicate key value') !== false) {
         if (stripos($detalle, 'Código del Ternero') !== false) {
-            return 'El servidor ya tiene otro nacimiento con ese código de ternero. '
-                 . 'El equipo volverá a intentarlo con el siguiente número; si se repite, '
-                 . 'normalice el contador de terneros del fundo (scripts/migracion_correlativos_contador.sql).';
+            return 'El servidor ya tiene otro nacimiento con ese código de cría. '
+                . 'El equipo volverá a intentarlo con el siguiente número; si se repite, '
+                . 'normalice el contador de crías del fundo (scripts/migracion_correlativos_contador.sql).';
         }
         return 'Este registro ya existe en el servidor con los mismos datos. '
-             . 'Actualice el equipo y vuelva a intentarlo.';
+            . 'Actualice el equipo y vuelva a intentarlo.';
     }
 
     if (strpos($detalle, 'correlativo_sin_codigo_libre') !== false) {
         return 'No quedan códigos libres para este registro en el servidor. '
-             . 'Avisá al administrador: hay que normalizar los correlativos del fundo.';
+            . 'Avisá al administrador: hay que normalizar los correlativos del fundo.';
     }
 
     return 'El servidor no pudo guardar este registro. '
-         . 'Revise los datos en el equipo y vuelva a sincronizar; si persiste, contacte al administrador.';
+        . 'Revise los datos en el equipo y vuelva a sincronizar; si persiste, contacte al administrador.';
 }
 
 /**
@@ -808,10 +815,10 @@ function anular_registro($existente, array $cambio, array $config, array $usuari
     $tabla = (string) ($config['tabla'] ?? '');
 
     $tablasAnulables = [
-        'mprolecheras'       => 'producción de leche',
-        'mconsecutivopesos'  => 'pesaje',
+        'mprolecheras' => 'producción de leche',
+        'mconsecutivopesos' => 'pesaje',
         'mcontrolsanitarios' => 'control sanitario',
-        'mregservicios'      => 'servicio',
+        'mregservicios' => 'servicio',
     ];
 
     if (!isset($tablasAnulables[$tabla])) {
@@ -993,7 +1000,8 @@ function crear_registro(string $uuid, array $cambio, array $config, string $mode
         $nacimientoFicha = \MregnacimientoSync::find('first', [
             'conditions' => [
                 'uuid_local = ? and mfundos_id = ? and status = 1',
-                (string) $cambio['nacimiento_uuid_local'], (int) $usuario['fundo_id'],
+                (string) $cambio['nacimiento_uuid_local'],
+                (int) $usuario['fundo_id'],
             ],
         ]);
         if (!$nacimientoFicha) {
@@ -1010,7 +1018,9 @@ function crear_registro(string $uuid, array $cambio, array $config, string $mode
         $detalleTernero = \Mterneroxnacimiento::find('first', [
             'conditions' => [
                 'mregnacimientos_id = ? and mfundos_id = ? and nro_ternero = ? and status = 1',
-                (int) $nacimientoFicha->id, (int) $usuario['fundo_id'], $nacimientoFichaNroTernero,
+                (int) $nacimientoFicha->id,
+                (int) $usuario['fundo_id'],
+                $nacimientoFichaNroTernero,
             ],
         ]);
         if (!$detalleTernero) {
@@ -1047,7 +1057,8 @@ function crear_registro(string $uuid, array $cambio, array $config, string $mode
         $fichaExistente = \ManimalSync::find('first', [
             'conditions' => [
                 'codigo_ternero = ? and mfundos_id = ? and status = 1',
-                $datos['codigo_ternero'], (int) $usuario['fundo_id'],
+                $datos['codigo_ternero'],
+                (int) $usuario['fundo_id'],
             ],
         ]);
         if ($fichaExistente) {
@@ -1111,7 +1122,8 @@ function crear_registro(string $uuid, array $cambio, array $config, string $mode
         $nacimientoFicha = \MregnacimientoSync::find('first', [
             'conditions' => [
                 'codigo_ternero = ? and mfundos_id = ? and status = 1',
-                $datos['codigo_ternero'], $usuario['fundo_id'],
+                $datos['codigo_ternero'],
+                $usuario['fundo_id'],
             ],
         ]);
         if ($nacimientoFicha && $nacimientoFicha->fichado) {
@@ -1165,7 +1177,8 @@ function crear_registro(string $uuid, array $cambio, array $config, string $mode
 
     try {
         if (!$registro->save()) {
-            if ($transaccionNecesaria) $conexion->rollBack();
+            if ($transaccionNecesaria)
+                $conexion->rollBack();
             return [
                 'uuid_local' => $uuid,
                 'resultado' => 'error',
@@ -1220,16 +1233,19 @@ function crear_registro(string $uuid, array $cambio, array $config, string $mode
             }
         }
 
-        if ($transaccionNecesaria) $conexion->commit();
+        if ($transaccionNecesaria)
+            $conexion->commit();
 
     } catch (\Throwable $e) {
-        if ($transaccionNecesaria) $conexion->rollBack();
+        if ($transaccionNecesaria)
+            $conexion->rollBack();
 
         /* Si dos equipos subieron el mismo arete casi al mismo tiempo, la
            validación previa no lo vio pero el índice único de la base sí.
            Se devuelve como conflicto para que el operario lo resuelva. */
         $conflictoArete = conflicto_arete_por_indice($e, $datos, $usuario, $uuid);
-        if ($conflictoArete) return $conflictoArete;
+        if ($conflictoArete)
+            return $conflictoArete;
 
         throw $e; // lo maneja el catch genérico de procesar_cambio()
     }
@@ -1315,7 +1331,7 @@ function crear_registro_servicio(string $uuid, array $cambio, array $config, str
             return ['uuid_local' => $uuid, 'resultado' => 'error', 'mensaje' => $errorValidacion];
         }
 
-        [$datos, ] = resolver_correlativo($datos, $config, $usuario, $conexion);
+        [$datos,] = resolver_correlativo($datos, $config, $usuario, $conexion);
 
         $ciclo = (int) $datos['ciclo_reproductivo'];
 
@@ -1339,6 +1355,13 @@ function crear_registro_servicio(string $uuid, array $cambio, array $config, str
                 'mensaje' => 'Datos inválidos: ' . primer_error_validacion($registro),
             ];
         }
+
+        /* Corrige también los servicios anteriores de la hembra. */
+        bovs_recalcular_numeracion_hembra(
+            $usuario['fundo_id'],
+            (string) $registro->codigo_rgb_id_animal_hembra,
+            $conexion
+        );
 
         $conexion->commit();
 
@@ -1413,9 +1436,12 @@ function validar_y_completar_servicio_nuevo(array $datos, array $usuario, $conex
     $edadDiasHembra = (int) $fechaNacimiento->diff(new \DateTimeImmutable('today'))->days;
 
     if ($edadDiasHembra < $minimoDiasHembra) {
-        return [$datos, 'La hembra debe tener al menos '
+        return [
+            $datos,
+            'La hembra debe tener al menos '
             . bovs_edad_meses_desde_dias($minimoDiasHembra) . ' meses ('
-            . $minimoDiasHembra . ' días) para registrar un servicio.'];
+            . $minimoDiasHembra . ' días) para registrar un servicio.'
+        ];
     }
 
     if ($tipoServicio === 3) {
@@ -1468,8 +1494,10 @@ function validar_y_completar_servicio_nuevo(array $datos, array $usuario, $conex
     try {
         $fechaServicioDate = \DateTimeImmutable::createFromFormat('!Y-m-d', $fechaServicio);
         $erroresFecha = \DateTimeImmutable::getLastErrors();
-        if (!$fechaServicioDate || ($erroresFecha && ($erroresFecha['warning_count'] || $erroresFecha['error_count']))
-            || $fechaServicioDate->format('Y-m-d') !== $fechaServicio) {
+        if (
+            !$fechaServicioDate || ($erroresFecha && ($erroresFecha['warning_count'] || $erroresFecha['error_count']))
+            || $fechaServicioDate->format('Y-m-d') !== $fechaServicio
+        ) {
             return [$datos, 'La fecha del servicio no es válida.'];
         }
     } catch (\Throwable $e) {
@@ -1528,21 +1556,23 @@ function validar_y_completar_servicio_nuevo(array $datos, array $usuario, $conex
         [$datos['codigo_rgb_id_animal_hembra'], $fundoId]
     )->fetch();
 
-    if ($servicioActivo) {
-        if (!in_array((int) $servicioActivo['medofisiologicos_id'], [4, 5], true)) {
-            return [$datos, 'La hembra ya tiene un servicio activo. Registra la palpación antes de crear otro.'];
-        }
-        $datos['ciclo_reproductivo'] = (int) $servicioActivo['ciclo_reproductivo'];
-        $datos['nro_servicio'] = (int) $servicioActivo['nro_servicio'] + 1;
-    } else {
-        $filaMax = $conexion->query(
-            'SELECT COALESCE(MAX(ciclo_reproductivo), 0) + 1 AS siguiente
-             FROM mregservicios WHERE codigo_rgb_id_animal_hembra = ? AND mfundos_id = ?',
-            [$datos['codigo_rgb_id_animal_hembra'], $fundoId]
-        )->fetch();
-        $datos['ciclo_reproductivo'] = (int) $filaMax['siguiente'];
-        $datos['nro_servicio'] = 1;
+    if (
+        $servicioActivo
+        && !in_array((int) $servicioActivo['medofisiologicos_id'], [4, 5], true)
+    ) {
+        return [$datos, 'La hembra ya tiene un servicio activo. Registra la palpación antes de crear otro.'];
     }
+
+    /* Ciclo por parto y número de intento dentro del ciclo. */
+    $numeracion = bovs_servicio_siguiente_numeracion(
+        $fundoId,
+        (string) $datos['codigo_rgb_id_animal_hembra'],
+        $fechaServicioDate->format('Y-m-d'),
+        0,
+        $conexion
+    );
+    $datos['ciclo_reproductivo'] = (int) $numeracion['ciclo_reproductivo'];
+    $datos['nro_servicio'] = (int) $numeracion['nro_servicio'];
 
     $datos['estatus_ciclo'] = 1;
     $datos['estado_servicio'] = 1;
@@ -1618,7 +1648,8 @@ function crear_registro_nacimiento(string $uuid, array $cambio, array $config, s
         $serviciosActivosMadre = \Mregservicio::find('all', [
             'conditions' => [
                 'codigo_rgb_id_animal_hembra = ? and mfundos_id = ? and status = 1 and estatus_ciclo = 1',
-                $datos['codigo_rgb_id_animal_hembra'], $usuario['fundo_id'],
+                $datos['codigo_rgb_id_animal_hembra'],
+                $usuario['fundo_id'],
             ],
             'order' => 'f_servicio DESC, id DESC',
         ]);
@@ -1659,12 +1690,12 @@ function crear_registro_nacimiento(string $uuid, array $cambio, array $config, s
         if (!$tipoInformadoValido) {
             return [
                 'uuid_local' => $uuid,
-                'resultado'  => 'error',
-                'mensaje'    => 'Indica el tipo de servicio (monta, inseminación o transferencia). '
-                              . 'Si la hembra llegó preñada de otro fundo no hay servicio gestante que asociar.',
+                'resultado' => 'error',
+                'mensaje' => 'Indica el tipo de servicio (monta, inseminación o transferencia). '
+                    . 'Si la hembra llegó preñada de otro fundo no hay servicio gestante que asociar.',
             ];
         }
-        $datos['mregservicios_id']  = null;
+        $datos['mregservicios_id'] = null;
         $datos['mtiposervicios_id'] = $tipoInformado;
     } else {
         $datos['mregservicios_id'] = (int) $servicioRelacionado->id;
@@ -1680,9 +1711,9 @@ function crear_registro_nacimiento(string $uuid, array $cambio, array $config, s
             if (!$tipoInformadoValido) {
                 return [
                     'uuid_local' => $uuid,
-                    'resultado'  => 'error',
-                    'mensaje'    => 'El servicio gestante no tiene tipo de servicio. '
-                                  . 'Selecciona el tipo para registrar el parto.',
+                    'resultado' => 'error',
+                    'mensaje' => 'El servicio gestante no tiene tipo de servicio. '
+                        . 'Selecciona el tipo para registrar el parto.',
                 ];
             }
             corregir_tipo_servicio_servicio(
@@ -1695,7 +1726,8 @@ function crear_registro_nacimiento(string $uuid, array $cambio, array $config, s
         }
         $datos['mtiposervicios_id'] = $tipoServicio;
 
-        if (empty($datos['aptitud'])) $datos['aptitud'] = $servicioRelacionado->aptitud;
+        if (empty($datos['aptitud']))
+            $datos['aptitud'] = $servicioRelacionado->aptitud;
     }
 
     // Terneros del parto: el cliente nuevo manda la lista completa (una
@@ -1722,8 +1754,8 @@ function crear_registro_nacimiento(string $uuid, array $cambio, array $config, s
     if (count($terneros) > bovs_max_crias_parto($tipoGanaderiaFundo)) {
         return [
             'uuid_local' => $uuid,
-            'resultado'  => 'error',
-            'mensaje'    => bovs_mensaje_max_crias_parto($tipoGanaderiaFundo),
+            'resultado' => 'error',
+            'mensaje' => bovs_mensaje_max_crias_parto($tipoGanaderiaFundo),
         ];
     }
 
@@ -1732,7 +1764,8 @@ function crear_registro_nacimiento(string $uuid, array $cambio, array $config, s
     $datos['peso_nacimiento'] = $terneroPrincipal['peso_nacimiento'];
     $datos['estatus_nacido'] = $terneroPrincipal['estatus_nacido'];
     $datos['sexo'] = $terneroPrincipal['sexo'];
-    if (!empty($terneroPrincipal['aptitud'])) $datos['aptitud'] = $terneroPrincipal['aptitud'];
+    if (!empty($terneroPrincipal['aptitud']))
+        $datos['aptitud'] = $terneroPrincipal['aptitud'];
 
     $errorCampos = validar_campos_requeridos($datos, $config['campos_requeridos']);
     if ($errorCampos) {
@@ -1757,7 +1790,8 @@ function crear_registro_nacimiento(string $uuid, array $cambio, array $config, s
             $animalFicha = ManimalSync::find('first', [
                 'conditions' => ['codigo_ternero = ? and mfundos_id = ? and status = 1', $codigoTernero, $usuario['fundo_id']],
             ]);
-            if ($animalFicha) break;
+            if ($animalFicha)
+                break;
         }
 
         $fichaAnimalActualizada = null;
@@ -1802,7 +1836,8 @@ function crear_registro_nacimiento(string $uuid, array $cambio, array $config, s
             (int) $usuario['fundo_id'],
             (int) $datos['mtipoganaderias_id']
         );
-        if ($fechaSecadoCalculada !== null) $datos['f_secado'] = $fechaSecadoCalculada;
+        if ($fechaSecadoCalculada !== null)
+            $datos['f_secado'] = $fechaSecadoCalculada;
 
         $registro = new $modeloClase();
         foreach ($datos as $campo => $valor) {
@@ -1919,8 +1954,10 @@ function crear_registro_nacimiento(string $uuid, array $cambio, array $config, s
         $conexion->rollback();
         error_log('[SYNC nacimientos] ' . $e->getMessage());
         $mensaje = 'No se pudo registrar el nacimiento. Verifica los datos.';
-        if (stripos($e->getMessage(), 'duplicate key') !== false
-            || strpos($e->getMessage(), 'correlativo_sin_codigo_libre') !== false) {
+        if (
+            stripos($e->getMessage(), 'duplicate key') !== false
+            || strpos($e->getMessage(), 'correlativo_sin_codigo_libre') !== false
+        ) {
             $mensaje = mensaje_error_guardado($e);
         }
         return [
@@ -1948,13 +1985,15 @@ function normalizar_terneros_nacimiento(array $payload, array $datosPlanos): arr
     $estricto = is_array($lista) && count($lista) > 0;
 
     if (!$estricto) {
-        $lista = [[
-            'id_ternero' => $datosPlanos['id_ternero'] ?? '',
-            'peso_nacimiento' => $datosPlanos['peso_nacimiento'] ?? '',
-            'sexo' => $datosPlanos['sexo'] ?? 0,
-            'estatus_nacido' => $datosPlanos['estatus_nacido'] ?? 1,
-            'aptitud' => $datosPlanos['aptitud'] ?? 0,
-        ]];
+        $lista = [
+            [
+                'id_ternero' => $datosPlanos['id_ternero'] ?? '',
+                'peso_nacimiento' => $datosPlanos['peso_nacimiento'] ?? '',
+                'sexo' => $datosPlanos['sexo'] ?? 0,
+                'estatus_nacido' => $datosPlanos['estatus_nacido'] ?? 1,
+                'aptitud' => $datosPlanos['aptitud'] ?? 0,
+            ]
+        ];
     }
 
     if (count($lista) > 6) {
@@ -2036,7 +2075,8 @@ function guardar_terneros_nacimiento(int $nacimientoId, array $terneros, array $
             $existente = \Mterneroxnacimiento::find('first', [
                 'conditions' => [
                     'mfundos_id = ? and status = 1 and upper(id_ternero) = ?',
-                    (int) $usuario['fundo_id'], $ternero['id_ternero'],
+                    (int) $usuario['fundo_id'],
+                    $ternero['id_ternero'],
                 ],
             ]);
             if ($existente) {
@@ -2071,7 +2111,8 @@ function reemplazar_terneros_nacimiento(int $nacimientoId, array $terneros, arra
     $actuales = Mterneroxnacimiento::find('all', [
         'conditions' => [
             'mregnacimientos_id = ? and mfundos_id = ? and status = 1',
-            $nacimientoId, (int) $usuario['fundo_id'],
+            $nacimientoId,
+            (int) $usuario['fundo_id'],
         ],
     ]);
 
@@ -2088,7 +2129,8 @@ function reemplazar_terneros_nacimiento(int $nacimientoId, array $terneros, arra
 function adjuntar_terneros_nacimiento(array $filas, int $fundoId): array
 {
     $ids = array_values(array_unique(array_map('intval', array_column($filas, 'id'))));
-    if (!$ids) return $filas;
+    if (!$ids)
+        return $filas;
 
     $marcadores = implode(',', array_fill(0, count($ids), '?'));
     $sql = "SELECT mregnacimientos_id, nro_ternero, id_ternero, peso_nacimiento,
@@ -2129,12 +2171,14 @@ function adjuntar_terneros_nacimiento(array $filas, int $fundoId): array
  */
 function cerrar_ciclo_servicio_por_parto($servicio, string $codigoHembra, int $nroTerneros, string $fechaParto, array $usuario): ?string
 {
-    if (!$servicio) return null;
+    if (!$servicio)
+        return null;
 
     $ciclos = \Mregservicio::find('all', [
         'conditions' => [
             'mfundos_id = ? and codigo_rgb_id_animal_hembra = ? and estatus_ciclo = 1',
-            (int) $usuario['fundo_id'], $codigoHembra,
+            (int) $usuario['fundo_id'],
+            $codigoHembra,
         ],
     ]);
 
@@ -2146,7 +2190,8 @@ function cerrar_ciclo_servicio_por_parto($servicio, string $codigoHembra, int $n
         $ciclo->updated = date('Y-m-d H:i:s');
         if ((int) $ciclo->id === (int) $servicio->id) {
             $ciclo->parto = 1;
-            if ($fechaParto !== '') $ciclo->fecha_parto = substr($fechaParto, 0, 10);
+            if ($fechaParto !== '')
+                $ciclo->fecha_parto = substr($fechaParto, 0, 10);
             $ciclo->nro_terneros = $nroTerneros;
             $encontrado = true;
         }
@@ -2170,10 +2215,12 @@ function cerrar_ciclo_servicio_por_parto($servicio, string $codigoHembra, int $n
  */
 function calcular_fecha_secado_nacimiento(string $fechaParto, int $produccionLeche, int $proposito, int $fundoId, int $tipoGanaderia): ?string
 {
-    if ($produccionLeche !== 1) return null;
+    if ($produccionLeche !== 1)
+        return null;
 
     $calculo = bovs_calcular_secado_parto($fechaParto, $proposito, $fundoId, $tipoGanaderia);
-    if (!$calculo['ok'] || !$calculo['fecha']) return null;
+    if (!$calculo['ok'] || !$calculo['fecha'])
+        return null;
 
     return $calculo['fecha']->format('Y-m-d');
 }
@@ -2465,7 +2512,8 @@ function crear_desincorporacion(string $uuid, array $cambio, array $config, stri
  * Mismo control que la web: una hembra con crías vivas y activas sin
  * ficha no se puede desincorporar.
  */
-function validar_crias_pendientes_desincorporacion($conexion, int $fundoId, string $codigo): ?string{
+function validar_crias_pendientes_desincorporacion($conexion, int $fundoId, string $codigo): ?string
+{
     try {
         $filas = $conexion->query(
             'SELECT id_ternero, codigo_ternero FROM mregnacimientos
@@ -2958,7 +3006,8 @@ function validar_animales_control_lote($animales, int $fundoId): array
         $codigo = is_array($animal)
             ? trim((string) ($animal['codigo_rgb_id_animal'] ?? $animal['codigo'] ?? ''))
             : trim((string) $animal);
-        if ($codigo !== '') $codigos[$codigo] = $codigo;
+        if ($codigo !== '')
+            $codigos[$codigo] = $codigo;
     }
 
     if (!count($codigos)) {
@@ -2984,11 +3033,15 @@ function validar_animales_control_lote($animales, int $fundoId): array
 
     $faltantes = [];
     foreach ($codigos as $codigo) {
-        if (!isset($encontrados[strtoupper($codigo)])) $faltantes[] = $codigo;
+        if (!isset($encontrados[strtoupper($codigo)]))
+            $faltantes[] = $codigo;
     }
     if ($faltantes) {
-        return [[], 'Estos animales ya no están activos en el fundo: ' . implode(', ', array_slice($faltantes, 0, 5))
-            . (count($faltantes) > 5 ? '…' : '') . '. Sincroniza y vuelve a intentarlo.'];
+        return [
+            [],
+            'Estos animales ya no están activos en el fundo: ' . implode(', ', array_slice($faltantes, 0, 5))
+            . (count($faltantes) > 5 ? '…' : '') . '. Sincroniza y vuelve a intentarlo.'
+        ];
     }
 
     return [array_values($encontrados), null];
@@ -3011,7 +3064,8 @@ function generar_codigo_control_lote(int $fundoId): string
             'SELECT 1 FROM mcontrolsanitarioxlotes WHERE mfundos_id = ? AND codigo_mcs_lote = ? LIMIT 1',
             [$fundoId, $codigo]
         )->fetchAll();
-        if (!$existe) return $codigo;
+        if (!$existe)
+            return $codigo;
     }
 
     return 'RCS-0' . $fundoId . '-0' . ($total + 1);
@@ -3063,14 +3117,16 @@ function reemplazar_detalle_control_lote(int $controlId, string $codigoControl, 
         'conditions' => ['mcontrolsanitarioxlotes_id = ? and mfundos_id = ?', $controlId, (int) $usuario['fundo_id']],
     ]);
     foreach ($actualesProductos as $detalle) {
-        if (!$detalle->delete()) return 'No se pudieron actualizar los productos aplicados del control.';
+        if (!$detalle->delete())
+            return 'No se pudieron actualizar los productos aplicados del control.';
     }
 
     $actualesAnimales = \Mdetacsxlote::find('all', [
         'conditions' => ['mcontrolsanitarioxlotes_id = ? and mfundos_id = ?', $controlId, (int) $usuario['fundo_id']],
     ]);
     foreach ($actualesAnimales as $miembro) {
-        if (!$miembro->delete()) return 'No se pudieron actualizar los animales del control.';
+        if (!$miembro->delete())
+            return 'No se pudieron actualizar los animales del control.';
     }
 
     return guardar_detalle_control_lote($controlId, $codigoControl, $loteId, $productos, $animales, $usuario);
@@ -3080,7 +3136,8 @@ function reemplazar_detalle_control_lote(int $controlId, string $codigoControl, 
 function adjuntar_detalle_control_lote(array $filas, int $fundoId): array
 {
     $ids = array_values(array_unique(array_map('intval', array_column($filas, 'id'))));
-    if (!$ids) return $filas;
+    if (!$ids)
+        return $filas;
 
     $marcadores = implode(',', array_fill(0, count($ids), '?'));
 
@@ -3135,10 +3192,12 @@ function adjuntar_detalle_control_lote(array $filas, int $fundoId): array
 
 function validar_servicio_apto_para_nacimiento($servicio, int $fundoId, $conexion): ?string
 {
-    if ((int) $servicio->mfundos_id !== $fundoId
+    if (
+        (int) $servicio->mfundos_id !== $fundoId
         || (int) $servicio->status !== 1
         || (int) $servicio->estatus_ciclo !== 1
-        || (int) ($servicio->estado_servicio ?? 1) === 2) {
+        || (int) ($servicio->estado_servicio ?? 1) === 2
+    ) {
         return 'El servicio ya no está activo para vincular un nacimiento.';
     }
     if ((int) $servicio->medofisiologicos_id !== 1 || (int) ($servicio->parto ?? 0) !== 0) {
@@ -3288,7 +3347,7 @@ function conflicto_arete_por_indice(\Throwable $e, array $datos, array $usuario,
 {
     $mensaje = $e->getMessage();
     $esChoque = (stripos($mensaje, '23505') !== false)
-             || (stripos($mensaje, 'duplicate key') !== false);
+        || (stripos($mensaje, 'duplicate key') !== false);
 
     if (!$esChoque || stripos($mensaje, 'arete') === false) {
         return null;
@@ -3301,27 +3360,30 @@ function conflicto_arete_por_indice(\Throwable $e, array $datos, array $usuario,
 
     return [
         'uuid_local' => $uuid,
-        'resultado'  => 'conflicto',
-        'tipo'       => 'arete_duplicado',
-        'campo'      => 'nro_arete',
-        'mensaje'    => 'El N° de arete ya está registrado en otro animal activo de este fundo.',
-        'servidor'   => $existente ?: null,
-        'tuyo'       => $datos,
+        'resultado' => 'conflicto',
+        'tipo' => 'arete_duplicado',
+        'campo' => 'nro_arete',
+        'mensaje' => 'El N° de arete ya está registrado en otro animal activo de este fundo.',
+        'servidor' => $existente ?: null,
+        'tuyo' => $datos,
     ];
 }
 
 function validar_campos_unicos(array $datos, array $config, array $usuario, string $modeloClase, ?int $idExcluir = null): ?array
 {
     $camposUnicos = $config['campos_unicos'] ?? [];
-    if (empty($camposUnicos)) return null;
+    if (empty($camposUnicos))
+        return null;
 
     foreach ($camposUnicos as $campo => $tipoConflicto) {
-        if (!array_key_exists($campo, $datos)) continue;
+        if (!array_key_exists($campo, $datos))
+            continue;
         $valor = trim((string) $datos[$campo]);
         if ($campo === 'nro_arete') {
             $valor = bovs_arete_normalizar($valor);
         }
-        if ($valor === '') continue;
+        if ($valor === '')
+            continue;
 
         /* nro_arete: se compara con la MISMA regla que la web y la app
            offline (lib/arete_helper.php) — mayúsculas y espacios
@@ -3397,7 +3459,7 @@ function rechazar_codigos_provisionales(array $datos, array $config): ?string
         }
 
         return 'Este registro apunta a un animal que todavía no tiene código definitivo en el servidor. '
-             . 'Sincronice el equipo para que suba el alta del animal y vuelva a intentarlo.';
+            . 'Sincronice el equipo para que suba el alta del animal y vuelva a intentarlo.';
     }
 
     return null;
@@ -3554,8 +3616,8 @@ function actualizar_registro($existente, array $cambio, array $config, array $us
         if (!$tipoNacOk) {
             return [
                 'uuid_local' => $uuid,
-                'resultado'  => 'error',
-                'mensaje'    => 'Selecciona el tipo de servicio del parto.',
+                'resultado' => 'error',
+                'mensaje' => 'Selecciona el tipo de servicio del parto.',
             ];
         }
     }
@@ -3652,7 +3714,8 @@ function actualizar_registro($existente, array $cambio, array $config, array $us
     }
 
     $conexionDetalles = ($actualizarProductos || $actualizarTerneros || $actualizarDetalleLote) ? Musuario::connection() : null;
-    if ($conexionDetalles) $conexionDetalles->transaction();
+    if ($conexionDetalles)
+        $conexionDetalles->transaction();
 
     try {
         foreach ($datos as $campo => $valor) {
@@ -3663,31 +3726,44 @@ function actualizar_registro($existente, array $cambio, array $config, array $us
         $existente->updated = date('Y-m-d H:i:s');
         $existente->user_modify = $usuario['usuario_id'];
 
-    // Excepción específica de 'servicios': si esta edición confirma un
-    // parto (medofisiologicos_id=1 y parto=1), hay que cerrar
-    // cualquier OTRO ciclo activo de la misma hembra — replica el
-    // comportamiento que ya tiene la app web hoy en 'edit_control'.
-    if (!empty($config['usa_ciclo_reproductivo'])
-        && (int) ($datos['medofisiologicos_id'] ?? 0) === 1
-        && (int) ($datos['parto'] ?? 0) === 1
-    ) {
-        $existente->estatus_ciclo = 2;
-        $existente->estado_servicio = 2;
-        cerrar_otros_ciclos_activos(
-            $existente->codigo_rgb_id_animal_hembra,
-            (int) $existente->id,
-            $usuario['fundo_id'],
-            $usuario['usuario_id']
-        );
-    }
+        // Excepción específica de 'servicios': si esta edición confirma un
+        // parto (medofisiologicos_id=1 y parto=1), hay que cerrar
+        // cualquier OTRO ciclo activo de la misma hembra — replica el
+        // comportamiento que ya tiene la app web hoy en 'edit_control'.
+        if (
+            !empty($config['usa_ciclo_reproductivo'])
+            && (int) ($datos['medofisiologicos_id'] ?? 0) === 1
+            && (int) ($datos['parto'] ?? 0) === 1
+        ) {
+            $existente->estatus_ciclo = 2;
+            $existente->estado_servicio = 2;
+            cerrar_otros_ciclos_activos(
+                $existente->codigo_rgb_id_animal_hembra,
+                (int) $existente->id,
+                $usuario['fundo_id'],
+                $usuario['usuario_id']
+            );
+        }
 
         if (!$existente->save()) {
-            if ($conexionDetalles) $conexionDetalles->rollBack();
+            if ($conexionDetalles)
+                $conexionDetalles->rollBack();
             return [
                 'uuid_local' => $uuid,
                 'resultado' => 'error',
                 'mensaje' => 'Datos inválidos: ' . primer_error_validacion($existente),
             ];
+        }
+
+        if (!empty($config['usa_ciclo_reproductivo'])) {
+            try {
+                bovs_recalcular_numeracion_hembra(
+                    (int) $usuario['fundo_id'],
+                    (string) $existente->codigo_rgb_id_animal_hembra
+                );
+            } catch (\Throwable $e) {
+                error_log('[SYNC servicios] recalcular numeración: ' . $e->getMessage());
+            }
         }
 
         if ($actualizarProductos) {
@@ -3729,12 +3805,15 @@ function actualizar_registro($existente, array $cambio, array $config, array $us
             }
         }
 
-        if ($conexionDetalles) $conexionDetalles->commit();
+        if ($conexionDetalles)
+            $conexionDetalles->commit();
     } catch (\Throwable $e) {
-        if ($conexionDetalles) $conexionDetalles->rollBack();
+        if ($conexionDetalles)
+            $conexionDetalles->rollBack();
 
         $conflictoArete = conflicto_arete_por_indice($e, $datos, $usuario, $uuid);
-        if ($conflictoArete) return $conflictoArete;
+        if ($conflictoArete)
+            return $conflictoArete;
 
         throw $e;
     }
@@ -3771,7 +3850,8 @@ function validar_productos_control_sanitario($productos, int $fundoId): array
         $productoCatalogo = Mproducto::find('first', [
             'conditions' => [
                 'id = ? and status = 1 and (mfundos_id = ? or mfundos_id = 0)',
-                $productoId, $fundoId,
+                $productoId,
+                $fundoId,
             ],
         ]);
         if (!$productoCatalogo) {
@@ -3814,7 +3894,8 @@ function reemplazar_productos_control_sanitario(int $controlId, array $productos
     $actuales = Mdetacrlsanitario::find('all', [
         'conditions' => [
             'mcontrolsanitarios_id = ? and mfundos_id = ? and status = 1',
-            $controlId, (int) $usuario['fundo_id'],
+            $controlId,
+            (int) $usuario['fundo_id'],
         ],
     ]);
 
@@ -3833,7 +3914,8 @@ function adjuntar_productos_control_sanitario(array $filas, int $fundoId): array
         'intval',
         array_column($filas, 'id')
     )));
-    if (!$ids) return $filas;
+    if (!$ids)
+        return $filas;
 
     $marcadores = implode(',', array_fill(0, count($ids), '?'));
     $sql = "SELECT d.mcontrolsanitarios_id,
@@ -3879,7 +3961,9 @@ function cerrar_otros_ciclos_activos(string $codigoHembra, int $idExcluir, int $
     $otros = \Mregservicio::find('all', [
         'conditions' => [
             'codigo_rgb_id_animal_hembra = ? and estatus_ciclo = 1 and mfundos_id = ? and id != ?',
-            $codigoHembra, $fundoId, $idExcluir,
+            $codigoHembra,
+            $fundoId,
+            $idExcluir,
         ],
     ]);
 

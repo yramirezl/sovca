@@ -1,6 +1,16 @@
 {
-  "actual": "1.00050",
+  "actual": "1.00051",
   "versiones": [
+    {
+      "version": "1.00051",
+      "fecha": "2026-12-10",
+      "notas": [
+        "Tablero de gráficas: señales productivas por fundo con detalle de animales y recomendaciones, y correo de alertas.",
+        "Inicio sin conexión incorpora un resumen productivo local de leche, pesajes y reproducción con gráficas ligeras.",
+        "Servicios: el ciclo reproductivo y el número de servicio se calculan desde todo el historial; una Vacía o un Aborto no abre un ciclo nuevo.",
+        "Las gráficas con muchas categorías usan un desplazador horizontal y etiquetas cortas."
+      ]
+    },
     {
       "version": "1.00050",
       "fecha": "2026-11-09",

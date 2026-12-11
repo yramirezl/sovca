@@ -2,10 +2,62 @@
 // Permite crear y editar registros localmente; los cambios se encolan
 // en outbox para sincronizar cuando haya conexión.
 
+/**
+ * Numera los servicios locales desde el historial de cada hembra.
+ * Devuelve un Map por uuid_local/id con el ciclo y el número efectivos.
+ * Se usa para mostrar los registros viejos que quedaron todos en nro 1.
+ */
+function numeracionServiciosLocal(servicios) {
+  const mapa = new Map();
+  const grupos = new Map();
+
+  (servicios || [])
+    .filter((servicio) => Number(servicio.status ?? 1) === 1)
+    .forEach((servicio) => {
+      const codigo = String(servicio.codigo_rgb_id_animal_hembra || '').trim();
+      if (!codigo) return;
+      if (!grupos.has(codigo)) grupos.set(codigo, []);
+      grupos.get(codigo).push(servicio);
+    });
+
+  grupos.forEach((filas) => {
+    filas.sort((a, b) => String(a.f_servicio || a.created || '').localeCompare(String(b.f_servicio || b.created || ''))
+      || Number(a.id || 0) - Number(b.id || 0));
+
+    let partos = 0;
+    let numero = 0;
+    filas.forEach((servicio) => {
+      numero++;
+      const guardado = Number(servicio.nro_servicio || 0);
+      if (guardado > numero) numero = guardado;
+      const clave = servicio.uuid_local || String(servicio.id || '');
+      if (clave) {
+        mapa.set(clave, {
+          ciclo_reproductivo: partos + 1,
+          nro_servicio: numero,
+        });
+      }
+      if (Number(servicio.parto) === 1) {
+        partos++;
+        numero = 0;
+      }
+    });
+  });
+
+  return mapa;
+}
+
 const Servicios = {
   async listar() {
     const todos = await Db.obtenerTodos('servicios');
-    return todos.sort((a, b) => {
+    const numeracion = numeracionServiciosLocal(todos);
+    const conNumeracion = todos.map((servicio) => {
+      const clave = servicio.uuid_local || String(servicio.id || '');
+      const num = numeracion.get(clave);
+      return num ? { ...servicio, ...num } : servicio;
+    });
+
+    return conNumeracion.sort((a, b) => {
       if (a.estado_sync !== b.estado_sync) {
         const prioridad = { conflicto: 0, error: 1, pendiente: 2, sincronizado: 3 };
         return (prioridad[a.estado_sync] ?? 9) - (prioridad[b.estado_sync] ?? 9);
@@ -29,6 +81,7 @@ const Servicios = {
       f_servicio: datosFormulario.f_servicio || hoy,
       f_probable_palpacion: datosFormulario.f_probable_palpacion || null,
       nro_servicio: Number(datosFormulario.nro_servicio || 1),
+      ciclo_reproductivo: Number(datosFormulario.ciclo_reproductivo || 1),
       mservicios_id: Number(datosFormulario.mservicios_id),
       aptitud: Number(datosFormulario.aptitud) || 0,
       mrazas_id: Number(datosFormulario.mrazas_id) || 0,
@@ -82,6 +135,7 @@ const Servicios = {
     registroLocal.f_servicio = datosFormulario.f_servicio || registroLocal.f_servicio;
     registroLocal.f_probable_palpacion = datosFormulario.f_probable_palpacion || null;
     registroLocal.nro_servicio = Number(datosFormulario.nro_servicio || registroLocal.nro_servicio || 1);
+    registroLocal.ciclo_reproductivo = Number(datosFormulario.ciclo_reproductivo || registroLocal.ciclo_reproductivo || 1);
     registroLocal.mservicios_id = Number(datosFormulario.mservicios_id || registroLocal.mservicios_id);
     registroLocal.aptitud = Number(datosFormulario.aptitud || registroLocal.aptitud) || 0;
     registroLocal.mrazas_id = Number(datosFormulario.mrazas_id || registroLocal.mrazas_id) || 0;

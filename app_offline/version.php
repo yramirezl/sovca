@@ -49,6 +49,7 @@ $archivos = [
     __DIR__ . '/js/nacimientos.js',
     __DIR__ . '/js/reportes.js',
     __DIR__ . '/js/buscador-animal.js',
+    __DIR__ . '/js/tablero-productivo.js',
     __DIR__ . '/js/app.js',
     __DIR__ . '/icons/icon-192.png',
     __DIR__ . '/icons/icon-512.png',
@@ -57,7 +58,8 @@ $archivos = [
 $partes = [];
 $ultimoCambio = 0;
 foreach ($archivos as $archivo) {
-    if (!is_file($archivo)) continue;
+    if (!is_file($archivo))
+        continue;
     $mtime = filemtime($archivo);
     $ultimoCambio = max($ultimoCambio, (int) $mtime);
     $partes[] = basename($archivo) . ':' . $mtime;
@@ -82,13 +84,16 @@ if (is_array($datosJson) && !empty($datosJson['actual'])) {
     // sentido listarla dos veces). Dejar hasta 5 anteriores.
     $historial = [];
     foreach ($lista as $entrada) {
-        if (!is_array($entrada)) continue;
-        if (($entrada['version'] ?? null) === $actual) continue;
+        if (!is_array($entrada))
+            continue;
+        if (($entrada['version'] ?? null) === $actual)
+            continue;
         $historial[] = [
             'version' => (string) ($entrada['version'] ?? ''),
             'fecha' => (string) ($entrada['fecha'] ?? ''),
         ];
-        if (count($historial) >= 5) break;
+        if (count($historial) >= 5)
+            break;
     }
 
     echo json_encode([

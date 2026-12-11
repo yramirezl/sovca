@@ -383,6 +383,12 @@ ValidaSession("../login");
                                 </a>
                             </label>
                             <input type="text" id="nro_servicio" class="form-control" readonly="true" placeholder="#Servicio">
+                            <label for="ciclo_reproductivo">Ciclo Reproductivo
+                                <a data-toggle="tooltip" title="Ciclo reproductivo de la hembra. Los servicios que terminan en Vacía o Aborto siguen perteneciendo al mismo ciclo; solo un parto abre el siguiente.">
+                                    <img src="../../dist/img/ayuda.jpeg" height="13" width="13">
+                                </a>
+                            </label>
+                            <input type="text" id="ciclo_reproductivo" class="form-control" readonly="true" placeholder="Ciclo">
                         </div>
                         <div class="crud-form__field">
                             <label>Periodo de Palpación
@@ -465,7 +471,7 @@ ValidaSession("../login");
 <script src="../../plugins/leaflet/leaflet.label.js"></script>
 <script src="../../plugins/select3/bootstrap-select.min.js"></script>
 <script src="../../plugins/select3/i18n/defaults-es_ES.min.js"></script>
-<script src="../../js/servicio-selector.js?v=16"></script>
+<script src="../../js/servicio-selector.js?v=17"></script>
 
 <script type="text/javascript">
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -485,6 +491,7 @@ BloquearCampos();
 
 document.getElementById("fecha_fpp").disabled = true;
 document.getElementById("nro_servicio").disabled = true;
+document.getElementById("ciclo_reproductivo").disabled = true;
 document.getElementById("periodo_palpacion").disabled = true;
 document.getElementById("limpiar_todo").disabled = false;
 document.getElementById("tipo_servicio").disabled = false;
@@ -545,6 +552,7 @@ $("#limpiar_todo").click(function() {
     LimpiarCampos();
     document.getElementById("tipo_servicio").value = '';
     document.getElementById("nro_servicio").value = '';
+    document.getElementById("ciclo_reproductivo").value = '';
     document.getElementById("fecha_servicio").value = '';
     document.getElementById("fecha_fpp").value = '';
     document.getElementById("aptitud_animal").value = '';
@@ -946,6 +954,7 @@ $('#limpiar').click(function() {
     LimpiarCampos();
     BloquearCampos();
     document.getElementById("nro_servicio").value = '';
+    document.getElementById("ciclo_reproductivo").value = '';
     document.getElementById("limpiar").disabled = true;
 
     document.getElementById('b_codigo').checked = false;
@@ -1005,6 +1014,7 @@ $('#buscar').click(function() {
             $("#cod_animal_h").val(respuesta.codigo);
             $("#nombre_h").val(respuesta.nombre);
             $("#nro_servicio").val(respuesta.nro_servicio);
+            $("#ciclo_reproductivo").val(respuesta.ciclo_reproductivo);
 
             /* Aviso: una hembra debe tener un solo servicio vigente */
             consultarAvisoCiclo(respuesta.codigo);
@@ -1185,6 +1195,7 @@ $('#save').click(function() {
                     cod_animal_dona: $("#cod_animal_dona").val(),
                     fecha_servicio: $("#fecha_servicio").val(),
                     nro_servicio: $("#nro_servicio").val(),
+                    ciclo_reproductivo: $("#ciclo_reproductivo").val(),
                     tipo_servicio: $("#tipo_servicio").val(),
                     aptitud_animal: $("#aptitud_animal").val(),
                     raza_animal: $("#raza_animal").val(),
@@ -1704,10 +1715,11 @@ function partesRespuestaBusqueda(data) {
     var partes = String(valor).split('*');
 
     return {
-        error:          false,
-        codigo:         $.trim(partes[0] || ''),
-        nombre:         $.trim(partes[1] || ''),
-        nro_servicio:   $.trim(partes[2] || '')
+        error:              false,
+        codigo:             $.trim(partes[0] || ''),
+        nombre:             $.trim(partes[1] || ''),
+        nro_servicio:       $.trim(partes[2] || ''),
+        ciclo_reproductivo: $.trim(partes[3] || '')
     };
 }
 

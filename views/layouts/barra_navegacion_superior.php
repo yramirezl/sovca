@@ -4,6 +4,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 require_once __DIR__ . '/../../lib/texto_helper.php';
 require_once __DIR__ . '/../../lib/mantenimiento_helper.php';
+require_once __DIR__ . '/../../lib/multifundo_helper.php';
 
 /* MODO MANTENIMIENTO: los administradores (1/4) siguen dentro del
    sistema; el aviso les recuerda que los usuarios están bloqueados. */
@@ -20,6 +21,8 @@ if ($cantidad <= 5000) {
 $fundoActivoId     = isset($_SESSION['mfundos_id'])   ? (int)$_SESSION['mfundos_id']   : 0;
 $fundoActivoNombre = isset($_SESSION['fundo_nombre']) ? trim((string)$_SESSION['fundo_nombre']) : '';
 $fundoActivoNombre = bovs_nombre_mostrar($fundoActivoNombre);
+$planActualFundo = ($fundoActivoId > 0) ? mf_plan_detalle(mf_plan_vigente_fundo($fundoActivoId)) : array('nombre' => '');
+$esPlanDiamante = strtoupper(trim((string)$planActualFundo['nombre'])) === 'DIAMANTE';
 
 // MODO SOPORTE (solo web): un administrador (rol 1/4) está dentro de un fundo.
 $soporteActivo  = !empty($_SESSION['supervisor_mode']);
@@ -576,7 +579,7 @@ if ($demoSesion) {
                 </li>
                 <li class="nav-sep oculto-impresion"></li>
             <?php
-            } elseif (( $_SESSION['tipo_ganaderia'] == 1 ) && ($cambiar)) {
+            } elseif (( $_SESSION['tipo_ganaderia'] == 1 ) && ($cambiar) && !$esPlanDiamante) {
             ?>
                 <li class="btn-upgrade-plan-item hidden-xs oculto-impresion">
                     <a href="https://wa.me/584268205177?text=Hola,%20deseo%20obtener%20informaci%C3%B3n%20para%20mejorar%20mi%20Plan%20en%20Sistema%20de%20Gesti%C3%B3n%20OVINA%20Y%20CAPRINA"

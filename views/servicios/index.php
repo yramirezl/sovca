@@ -391,6 +391,7 @@ $crud = [
         // no el estatus registral del animal (ACTIVO, VENDIDO, MUERTO).
         ['data' => 'condicion',                    'title' => 'Estatus Reproductivo'],
         ['data' => 'estatus_servicio',             'title' => 'Estado del Servicio'],
+        ['data' => 'ciclo_reproductivo',           'title' => 'Ciclo Reproductivo'],
         ['data' => 'nro_servicio',                 'title' => 'Nro de Servicio'],
         ['data' => 'nombre_m',                     'title' => 'Nombre / MACHO'],
         // Columna oculta: fecha ISO para ordenar por fecha real (desc).
@@ -406,9 +407,10 @@ $crud = [
         ['width' => '150px', 'targets' => [5]],
         ['width' => '180px', 'targets' => [6]],
         ['width' => '150px', 'targets' => [7]],
-        ['width' => '150px', 'targets' => [8]],
-        ['width' => '220px', 'targets' => [9]],
-        ['targets' => [10], 'visible' => false, 'bVisible' => false, 'searchable' => false],
+        ['width' => '130px', 'targets' => [8]],
+        ['width' => '150px', 'targets' => [9]],
+        ['width' => '220px', 'targets' => [10]],
+        ['targets' => [11], 'visible' => false, 'bVisible' => false, 'searchable' => false],
     ],
 
     'order' => [[0, 'desc']],
@@ -459,7 +461,7 @@ $crud = [
         // Servicios más recientes primero: se ordena por la columna oculta
         // f_servicio_orden (ISO). Ordenar por la fecha d-m-Y daría un orden
         // alfabético incorrecto.
-        try { crud.table.api().order([[10, 'desc']]).draw(false); } catch (e) {}
+        try { crud.table.api().order([[11, 'desc']]).draw(false); } catch (e) {}
 
         // La vista agrupada (js/servicios-agrupado.js) necesita el objeto crud
         // para devolver el listado a su estado normal, y saber si el rol
@@ -496,6 +498,6 @@ include("../layouts/_crud_index.php");
 ?>
 
 <!-- Vista agrupada por hembra (mismo patrón que Producción de Leche) -->
-<script src="../../js/servicios-agrupado.js?v=8"></script>
+<script src="../../js/servicios-agrupado.js?v=9"></script>
 
 <?php include_once("../layouts/pie.php"); ?>

@@ -13,7 +13,8 @@
  *   "nacimientos": [ { mes, fichados, sin_fichar, desincorporados }, ... ],
  *   "top_vacas":   [ { nombre, arete, codigo, total }, ... ],
  *   "peso":        [ { total_peso, fecha_pesaje }, ... ],
- *   "actividad":   [ { mes, servicios, nacimientos, controles }, ... ]
+ *   "actividad":   [ { mes, servicios, nacimientos, controles, partos, litros }, ... ],
+ *   "actividad_totales": { litros, partos, nacimientos, servicios, controles }
  * }
  *
  * Reduce de 5 requests AJAX a 1. No cachea en servidor: el cache
@@ -25,7 +26,9 @@ require_once '../models/Mregnacimiento.php';
 require_once '../models/Mconsecutivopeso.php';
 require_once '../models/Mprolechera.php';
 
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 $mfundos_id = isset($_SESSION['mfundos_id']) ? intval($_SESSION['mfundos_id']) : 0;
 
 $desde = (!empty($_GET['desde'])) ? $_GET['desde'] : date('Y-m-01');
@@ -36,22 +39,22 @@ $hasta = (!empty($_GET['hasta'])) ? $_GET['hasta'] : date('Y-m-d');
 $bovs_ts_desde = strtotime($desde);
 $bovs_ts_hasta = strtotime($hasta);
 $bovs_dias_per = ($bovs_ts_desde && $bovs_ts_hasta && $bovs_ts_hasta >= $bovs_ts_desde)
-    ? (int)round(($bovs_ts_hasta - $bovs_ts_desde) / 86400) + 1
+    ? (int) round(($bovs_ts_hasta - $bovs_ts_desde) / 86400) + 1
     : 1;
 
 $out = array(
     'meta' => array(
-        'desde'     => $desde,
-        'hasta'     => $hasta,
+        'desde' => $desde,
+        'hasta' => $hasta,
         'desde_txt' => $bovs_ts_desde ? date('d-m-Y', $bovs_ts_desde) : $desde,
         'hasta_txt' => $bovs_ts_hasta ? date('d-m-Y', $bovs_ts_hasta) : $hasta,
-        'dias'      => ($bovs_dias_per > 0) ? $bovs_dias_per : 1
+        'dias' => ($bovs_dias_per > 0) ? $bovs_dias_per : 1
     ),
-    'prod_leche'  => array(),
+    'prod_leche' => array(),
     'nacimientos' => array(),
-    'top_vacas'   => array(),
-    'peso'        => array(),
-    'actividad'   => array()
+    'top_vacas' => array(),
+    'peso' => array(),
+    'actividad' => array()
 );
 
 /* ============================================================
@@ -70,7 +73,7 @@ $data = Mprolechera::find_by_sql("
 if (is_array($data) && count($data) > 0) {
     foreach ($data as $rs) {
         $out['prod_leche'][] = array(
-            "total_leche"      => floatval($rs->total_leche),
+            "total_leche" => floatval($rs->total_leche),
             "fecha_produccion" => $rs->fecha_produccion->format("d-m-Y")
         );
     }
@@ -97,15 +100,18 @@ $data = Mregnacimiento::find_by_sql("
 if ($data != null && count($data) > 0) {
     foreach ($data as $rs) {
         $out['nacimientos'][] = array(
-            "mes"             => $rs->mes,
-            "fichados"        => intval($rs->fichados),
-            "sin_fichar"      => intval($rs->sin_fichar),
+            "mes" => $rs->mes,
+            "fichados" => intval($rs->fichados),
+            "sin_fichar" => intval($rs->sin_fichar),
             "desincorporados" => intval($rs->desincorporados)
         );
     }
 } else {
     $out['nacimientos'][] = array(
-        "mes" => "Sin datos", "fichados" => 0, "sin_fichar" => 0, "desincorporados" => 0
+        "mes" => "Sin datos",
+        "fichados" => 0,
+        "sin_fichar" => 0,
+        "desincorporados" => 0
     );
 }
 
@@ -135,8 +141,8 @@ $data = Mprolechera::find_by_sql("
 ");
 if ($data != null && count($data) > 0) {
     foreach ($data as $rs) {
-        $nombre_final = trim((string)$rs->nombre);
-        $arete = trim((string)$rs->arete);
+        $nombre_final = trim((string) $rs->nombre);
+        $arete = trim((string) $rs->arete);
         if ($nombre_final === '') {
             $identificador = $arete !== '' ? 'arete ' . $arete : $rs->codigo;
             $nombre_final = 'Sin nombre (' . $identificador . ')';
@@ -146,25 +152,32 @@ if ($data != null && count($data) > 0) {
            total ACUMULADO del período, días con ordeño, nº de ordeños,
            promedio por día y participación sobre la leche del hato. */
         $bovs_total_vaca = floatval($rs->total);
-        $bovs_dias_vaca  = intval($rs->dias);
+        $bovs_dias_vaca = intval($rs->dias);
         $bovs_total_hato = floatval($rs->total_hato);
 
         $out['top_vacas'][] = array(
-            "nombre"     => $nombre_final,
-            "arete"      => $arete,
-            "codigo"     => $rs->codigo,
-            "total"      => round($bovs_total_vaca, 2),
-            "dias"       => $bovs_dias_vaca,
-            "registros"  => intval($rs->registros),
-            "promedio"   => ($bovs_dias_vaca > 0) ? round($bovs_total_vaca / $bovs_dias_vaca, 2) : 0,
+            "nombre" => $nombre_final,
+            "arete" => $arete,
+            "codigo" => $rs->codigo,
+            "total" => round($bovs_total_vaca, 2),
+            "dias" => $bovs_dias_vaca,
+            "registros" => intval($rs->registros),
+            "promedio" => ($bovs_dias_vaca > 0) ? round($bovs_total_vaca / $bovs_dias_vaca, 2) : 0,
             "total_hato" => round($bovs_total_hato, 2),
             "porcentaje" => ($bovs_total_hato > 0) ? round($bovs_total_vaca * 100 / $bovs_total_hato, 1) : 0
         );
     }
 } else {
     $out['top_vacas'][] = array(
-        "nombre" => "Sin datos", "arete" => "", "codigo" => "", "total" => 0,
-        "dias" => 0, "registros" => 0, "promedio" => 0, "total_hato" => 0, "porcentaje" => 0
+        "nombre" => "Sin datos",
+        "arete" => "",
+        "codigo" => "",
+        "total" => 0,
+        "dias" => 0,
+        "registros" => 0,
+        "promedio" => 0,
+        "total_hato" => 0,
+        "porcentaje" => 0
     );
 }
 
@@ -184,7 +197,7 @@ $data = Mconsecutivopeso::find_by_sql("
 if (is_array($data) && count($data) > 0) {
     foreach ($data as $rs) {
         $out['peso'][] = array(
-            "total_peso"   => floatval($rs->total_peso),
+            "total_peso" => floatval($rs->total_peso),
             "fecha_pesaje" => $rs->fecha_pesaje->format("d-m-Y")
         );
     }
@@ -227,26 +240,85 @@ $controles = Manimale::find_by_sql("
     ORDER BY mes ASC;
 ");
 
+/* Partos: un evento por madre y fecha. mregnacimientos tiene una fila por
+   cría, así que contar filas daría crías, no partos. */
+$partos = Manimale::find_by_sql("
+    SELECT to_char(f_parto, 'YYYY-MM') AS mes,
+           COUNT(DISTINCT (codigo_rgb_id_animal_hembra, f_parto::date)) AS total
+    FROM mregnacimientos
+    WHERE mfundos_id = " . $mfundos_id . "
+      AND status = 1
+      AND f_parto BETWEEN CAST('" . $desde . "' AS DATE) AND CAST('" . $hasta . "' AS DATE)
+    GROUP BY to_char(f_parto, 'YYYY-MM')
+    ORDER BY mes ASC;
+");
+
+$litros = Mprolechera::find_by_sql("
+    SELECT to_char(fecha_produccion, 'YYYY-MM') AS mes,
+           SUM(COALESCE(cantidad_leche_m, 0) + COALESCE(cantidad_leche_t, 0)) AS total
+    FROM mprolecheras
+    WHERE mfundos_id = " . $mfundos_id . "
+      AND status = 1
+      AND fecha_produccion BETWEEN CAST('" . $desde . "' AS DATE) AND CAST('" . $hasta . "' AS DATE)
+    GROUP BY to_char(fecha_produccion, 'YYYY-MM')
+    ORDER BY mes ASC;
+");
+
 foreach (array(
-    'servicios'   => $servicios,
+    'servicios' => $servicios,
     'nacimientos' => $nacimientos_act,
-    'controles'   => $controles
+    'controles' => $controles,
+    'partos' => $partos,
+    'litros' => $litros
 ) as $clave => $ds) {
-    if ($ds == null) continue;
+    if ($ds == null)
+        continue;
     foreach ($ds as $row) {
         $m = $row->mes;
         if (!isset($meses_act[$m])) {
-            $meses_act[$m] = array('mes' => $m, 'servicios' => 0, 'nacimientos' => 0, 'controles' => 0);
+            $meses_act[$m] = array(
+                'mes' => $m,
+                'servicios' => 0,
+                'nacimientos' => 0,
+                'controles' => 0,
+                'partos' => 0,
+                'litros' => 0
+            );
         }
-        $meses_act[$m][$clave] = intval($row->total);
+        $meses_act[$m][$clave] = ($clave === 'litros')
+            ? round(floatval($row->total), 2)
+            : intval($row->total);
     }
 }
 
 ksort($meses_act);
+$out['actividad_totales'] = array(
+    'litros' => 0,
+    'partos' => 0,
+    'nacimientos' => 0,
+    'servicios' => 0,
+    'controles' => 0
+);
+foreach ($meses_act as $mes_act) {
+    $out['actividad_totales']['litros'] += floatval($mes_act['litros']);
+    $out['actividad_totales']['partos'] += intval($mes_act['partos']);
+    $out['actividad_totales']['nacimientos'] += intval($mes_act['nacimientos']);
+    $out['actividad_totales']['servicios'] += intval($mes_act['servicios']);
+    $out['actividad_totales']['controles'] += intval($mes_act['controles']);
+}
+$out['actividad_totales']['litros'] = round($out['actividad_totales']['litros'], 2);
+
 if (count($meses_act) > 0) {
     $out['actividad'] = array_values($meses_act);
 } else {
-    $out['actividad'][] = array('mes' => 'Sin datos', 'servicios' => 0, 'nacimientos' => 0, 'controles' => 0);
+    $out['actividad'][] = array(
+        'mes' => 'Sin datos',
+        'servicios' => 0,
+        'nacimientos' => 0,
+        'controles' => 0,
+        'partos' => 0,
+        'litros' => 0
+    );
 }
 
 header('Content-Type: application/json; charset=utf-8');

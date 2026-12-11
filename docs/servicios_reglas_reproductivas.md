@@ -32,6 +32,35 @@ Resolución (`lib/edad_hembra_helper.php`): fila del fundo → fila global
 `get_buscar_rgb_h` / `get_buscar_rgb_h_dona`, en `add` (última barrera) y en
 la sincronización offline.
 
+### Ciclo reproductivo y número de servicio
+
+No confundir el cierre del servicio con el **ciclo reproductivo**:
+
+- `ciclo_reproductivo` cuenta los **partos** de la hembra. El primer servicio
+  es el ciclo 1; después de un parto, el siguiente servicio abre el ciclo 2.
+- `nro_servicio` es el ordinal del intento **dentro de ese ciclo**. Si una
+  hembra tiene tres servicios y los tres terminaron en Vacía, son el servicio
+  1, 2 y 3 del mismo ciclo; el ciclo NO se reinicia.
+- Solo un parto (o el registro explícito de un nuevo ciclo) abre el ciclo
+  siguiente.
+
+El servidor calcula ambos valores desde todo el historial al registrar o
+editar un servicio, sin confiar en el valor que envía el formulario. Los
+registros históricos se normalizan con:
+
+```bash
+php scripts/corregir_numeracion_servicios.php           # simulación
+php scripts/corregir_numeracion_servicios.php --aplicar # escribe
+```
+
+El listado, los reportes (PDF/Excel) y la app offline leen el ciclo y el
+número efectivo, y la sincronización offline vuelve a calcularlos en el
+servidor.
+
+Desde 2026-11-20 Aborto y Vacía también ponen `estatus_ciclo = 2` (antes solo
+cerraban `estado_servicio` y la hembra seguía contando como "en servicio").
+El cierre por vencimiento se documenta junto con las reglas de palpación.
+
 **Antes** la app offline la listaba igual y el rechazo aparecía al guardar
 (*«La hembra ya tiene un servicio activo. Registra el resultado de palpación
 antes de crear otro.»*), después de cargar todo el formulario. Ahora:

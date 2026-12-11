@@ -38,10 +38,8 @@ const DB_VERSION = 10;
 // Versión de la base DE CADA FUNDO. v2: se agregó el almacén
 // control_sanitario_lotes (control sanitario aplicado a lotes).
 // v3: desincorporacion (bajas) y movimiento_rebano.
-// v4: almacenes "fotos" (copia local de la foto de cada animal, para
-// verla sin conexión) y "fotos_pendientes" (fotos tomadas en el corral
-// que todavía no llegaron al servidor).
-const DB_VERSION_FUNDO = 4;
+// v4: fotos locales. v5: índices por fecha para el tablero productivo.
+const DB_VERSION_FUNDO = 5;
 
 const ALMACENES_DE_FUNDO = [
   'animales', 'control_sanitario', 'control_sanitario_lotes', 'desincorporacion',
@@ -149,6 +147,21 @@ function abrirDbFundo(fundoId) {
           db.createObjectStore(almacen, { keyPath: 'uuid_local' })
             .createIndex('estado_sync', 'estado_sync', { unique: false });
         }
+      });
+
+      const indicesFecha = {
+        produccion_leche: ['fecha_produccion'],
+        pesos: ['fecha_pesaje'],
+        servicios: ['f_servicio', 'f_palpacion'],
+      };
+      Object.entries(indicesFecha).forEach(([almacen, indices]) => {
+        if (!db.objectStoreNames.contains(almacen)) return;
+        const store = evento.target.transaction.objectStore(almacen);
+        indices.forEach((indice) => {
+          if (!store.indexNames.contains(indice)) {
+            store.createIndex(indice, indice, { unique: false });
+          }
+        });
       });
 
       if (!db.objectStoreNames.contains('outbox')) {
@@ -276,6 +289,36 @@ const Db = {
     const db = await abrirDb(almacen);
     const tx = db.transaction(almacen, 'readonly');
     return promesaDesdeRequest(tx.objectStore(almacen).index(indice).getAll(valor));
+  },
+
+  /** Lee una ventana por índice de fecha, empezando por lo más reciente. */
+  async obtenerVentanaReciente(almacen, indice, desde, hasta, limite = 4000) {
+    if (esAlmacenDeFundo(almacen) && !_fundoActivo) {
+      return { registros: [], truncado: false };
+    }
+    const limiteSeguro = Math.max(1, Math.min(8000, parseInt(limite, 10) || 4000));
+    const db = await abrirDb(almacen);
+    const tx = db.transaction(almacen, 'readonly');
+    const rango = IDBKeyRange.bound(String(desde), String(hasta));
+    const request = tx.objectStore(almacen).index(indice).openCursor(rango, 'prev');
+
+    return new Promise((resolve, reject) => {
+      const registros = [];
+      request.onerror = () => reject(request.error || new Error('No se pudo leer el rango local.'));
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) {
+          resolve({ registros, truncado: false });
+          return;
+        }
+        if (registros.length >= limiteSeguro) {
+          resolve({ registros, truncado: true });
+          return;
+        }
+        registros.push(cursor.value);
+        cursor.continue();
+      };
+    });
   },
 
   async guardar(almacen, objeto) {
@@ -514,12 +557,12 @@ const Db = {
     // equipo" las borra TODAS (incluidos los cambios sin sincronizar).
     const fundos = await this.listarFundosMeta().catch(() => []);
     for (const fundo of fundos) {
-      await this.borrarFundo(fundo.id).catch(() => {});
+      await this.borrarFundo(fundo.id).catch(() => { });
     }
 
     this.usarFundo(0);
     await this.eliminar('sesion', 'actual');
-    await this.vaciar('fundos_meta').catch(() => {});
+    await this.vaciar('fundos_meta').catch(() => { });
   },
 
   // ---- Catálogos (razas, aptitudes, lotes) ---------------------------

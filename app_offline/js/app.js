@@ -1151,7 +1151,7 @@ function registrarServiceWorker() {
       });
 
       if (navigator.serviceWorker.controller) {
-        registro.update().catch(() => {});
+        registro.update().catch(() => { });
       }
     })
     .catch((e) => {
@@ -1937,7 +1937,7 @@ async function abrirModalFundos() {
       const conPendientes = aQuitar.filter((f) => pendientes.some((p) => p.fundo.id === f.id));
       const aviso = conPendientes.length
         ? '\n\n⚠️ Estos fundos tienen registros que todavía NO se subieron al servidor y se van a perder: '
-          + conPendientes.map((f) => f.nombre).join(', ')
+        + conPendientes.map((f) => f.nombre).join(', ')
         : '';
       if (!window.confirm('Se quitarán del equipo: ' + aQuitar.map((f) => f.nombre).join(', ') + '.' + aviso + '\n\n¿Continuar?')) {
         return;
@@ -2020,12 +2020,12 @@ function mostrarAvisoEquipoOcupado(usuarioExistente) {
     'Modo offline no activado en este equipo',
     '<p style="margin:0 0 12px;">Este equipo ya tiene el modo sin conexión activado para:</p>'
     + '<div style="background:#f5f5f5; padding:10px 12px; border-radius:8px; margin-bottom:12px;">'
-    +   '<div style="font-weight:700; color:#1f2937;">' + escaparHtml(usuarioExistente) + '</div>'
+    + '<div style="font-weight:700; color:#1f2937;">' + escaparHtml(usuarioExistente) + '</div>'
     + '</div>'
     + '<div style="background:#fff3cd; border:1px solid #e6d89a; padding:10px 12px; border-radius:8px; font-size:12px; color:#6b5a1e;">'
-    +   '<strong>Estás trabajando en línea con normalidad.</strong><br>'
-    +   'Si querés trabajar sin conexión con tu usuario en este equipo, alguien que administre el '
-    +   'dispositivo debe tocar "Olvidar este equipo" desde la pantalla de reconexión.'
+    + '<strong>Estás trabajando en línea con normalidad.</strong><br>'
+    + 'Si querés trabajar sin conexión con tu usuario en este equipo, alguien que administre el '
+    + 'dispositivo debe tocar "Olvidar este equipo" desde la pantalla de reconexión.'
     + '</div>'
   );
 }
@@ -2047,13 +2047,13 @@ function mostrarAvisoDispositivoYaVinculado(otroDispositivo) {
     'Este usuario ya tiene un dispositivo en modo GESTIÓN',
     '<p style="margin:0 0 12px;">Ya existe otro dispositivo con modo GESTIÓN activo para este usuario:</p>'
     + '<div style="background:#f5f5f5; padding:10px 12px; border-radius:8px; margin-bottom:12px;">'
-    +   '<div style="font-weight:700; color:#1f2937;">' + escaparHtml(nombre) + '</div>'
-    +   lineaUltima
+    + '<div style="font-weight:700; color:#1f2937;">' + escaparHtml(nombre) + '</div>'
+    + lineaUltima
     + '</div>'
     + '<div style="background:#fff3cd; border:1px solid #e6d89a; padding:10px 12px; border-radius:8px; font-size:12px; color:#6b5a1e;">'
-    +   '<strong>Estás trabajando en línea con normalidad.</strong><br>'
-    +   'Para gestionar sin conexión acá, primero desvinculá el otro dispositivo desde el '
-    +   'sistema web → MAESTROS → Dispositivos Offline. Podés seguir usando la app en modo online.'
+    + '<strong>Estás trabajando en línea con normalidad.</strong><br>'
+    + 'Para gestionar sin conexión acá, primero desvinculá el otro dispositivo desde el '
+    + 'sistema web → MAESTROS → Dispositivos Offline. Podés seguir usando la app en modo online.'
     + '</div>'
   );
 }
@@ -2204,13 +2204,13 @@ function construirControlFiltro(clave, contexto = 'general') {
       }
       const labelPlaceholder = tipo === 'animal' ? 'Buscar animal...'
         : tipo === 'animal_control_sanitario' ? 'Buscar animal con control sanitario...'
-        : tipo === 'animal_baja' ? 'Buscar animal dado de baja...'
-        : tipo === 'gestante' ? 'Buscar hembra gestante...'
-        : tipo === 'parto_confirmado' ? 'Buscar hembra con parto confirmado...'
-        : tipo === 'leche' ? 'Buscar hembra en produccion de leche...'
-        : tipo === 'hembra_servicio' ? 'Buscar hembra con servicio...'
-        : tipo === 'madre_con_partos' ? 'Buscar codigo o arete de la madre...'
-        : 'Buscar hembra...';
+          : tipo === 'animal_baja' ? 'Buscar animal dado de baja...'
+            : tipo === 'gestante' ? 'Buscar hembra gestante...'
+              : tipo === 'parto_confirmado' ? 'Buscar hembra con parto confirmado...'
+                : tipo === 'leche' ? 'Buscar hembra en produccion de leche...'
+                  : tipo === 'hembra_servicio' ? 'Buscar hembra con servicio...'
+                    : tipo === 'madre_con_partos' ? 'Buscar codigo o arete de la madre...'
+                      : 'Buscar hembra...';
       const descripcion = obtenerDescripcionFiltroPorContexto(clave, contexto);
       return `
         <label style="display:flex; flex-direction:column; gap:4px; font-size:11px; color:#475467; position:relative;">
@@ -2448,12 +2448,12 @@ async function inicializarBuscadorAnimales(card) {
       const resultados = !texto
         ? animalesDisponibles.slice(0, 8)
         : animalesDisponibles.filter((animal) => {
-            const codigo = (animal.codigo_rgb_id_animal || '').toLowerCase();
-            const nombre = (animal.nombre || '').toLowerCase();
-            const arete = (animal.nro_arete || '').toLowerCase();
-            const textoBuscado = [codigo, nombre, arete].join(' ');
-            return textoBuscado.includes(texto);
-          }).slice(0, 8);
+          const codigo = (animal.codigo_rgb_id_animal || '').toLowerCase();
+          const nombre = (animal.nombre || '').toLowerCase();
+          const arete = (animal.nro_arete || '').toLowerCase();
+          const textoBuscado = [codigo, nombre, arete].join(' ');
+          return textoBuscado.includes(texto);
+        }).slice(0, 8);
 
       if (!resultados.length) {
         sugerencias.innerHTML = '<div style="padding:8px 10px; color:#667085; font-size:11px;">Sin coincidencias</div>';
@@ -2843,8 +2843,8 @@ async function renderizarLista() {
         <div class="chapeta__estado">${estadoSyncTexto(a, estadoTexto)}</div>
         <button class="chapeta__boton-ficha" type="button" data-ficha-animal="${escaparHtml(a.uuid_local)}" aria-label="Ver ficha e historial de ${escaparHtml(a.nombre || a.codigo_rgb_id_animal || 'este animal')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M9 13h6"/><path d="M9 17h6"/></svg>Ficha</button>
         ${modoConsulta
-          ? `<button class="chapeta__boton-ver" type="button" data-ver-registro="${escaparHtml(a.uuid_local)}" data-modulo="animales" aria-label="Ver detalle de ${escaparHtml(a.nombre || a.codigo_rgb_id_animal || 'animal')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Ver detalle</button>`
-          : `<button class="chapeta__boton-editar" type="button" data-editar-animal="${escaparHtml(a.uuid_local)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Editar</button>`}
+        ? `<button class="chapeta__boton-ver" type="button" data-ver-registro="${escaparHtml(a.uuid_local)}" data-modulo="animales" aria-label="Ver detalle de ${escaparHtml(a.nombre || a.codigo_rgb_id_animal || 'animal')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Ver detalle</button>`
+        : `<button class="chapeta__boton-editar" type="button" data-editar-animal="${escaparHtml(a.uuid_local)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Editar</button>`}
       </div>
     `;
     contenedor.appendChild(tarjeta);
@@ -3010,6 +3010,7 @@ const CAMPOS_DETALLE_REGISTRO = {
         ['f_servicio', 'Fecha del servicio'],
         ['f_probable_palpacion', 'Fecha probable de palpación'],
         ['nro_servicio', 'Número de servicio'],
+        ['ciclo_reproductivo', 'Ciclo reproductivo'],
         ['mservicios_id', 'Tipo de servicio', 'tipos_servicio'],
         ['aptitud', 'Aptitud', 'aptitudes'],
         ['mrazas_id', 'Raza', 'razas'],
@@ -3174,10 +3175,10 @@ async function abrirDetalleRegistro(modulo, uuidLocal, botonOrigen) {
       const fichaAnimal = registro.ficha_animal_uuid_local
         ? animales.find((a) => a.uuid_local === registro.ficha_animal_uuid_local)
         : animales.find((a) =>
-            Number(a.status ?? 1) === 1
-            && ((a.codigo_ternero && a.codigo_ternero === registro.codigo_ternero)
-              || a.nacimiento_uuid_local === registro.uuid_local)
-          );
+          Number(a.status ?? 1) === 1
+          && ((a.codigo_ternero && a.codigo_ternero === registro.codigo_ternero)
+            || a.nacimiento_uuid_local === registro.uuid_local)
+        );
       if (fichaAnimal) {
         valoresExtra.fichaAnimal = {
           _ficha_animal_codigo: fichaAnimal.codigo_rgb_id_animal || '—',
@@ -3197,12 +3198,12 @@ async function abrirDetalleRegistro(modulo, uuidLocal, botonOrigen) {
     const ternerosDetalle = Array.isArray(registro.terneros) && registro.terneros.length
       ? registro.terneros
       : [{
-          sexo: registro.sexo,
-          estatus_nacido: registro.estatus_nacido,
-          peso_nacimiento: registro.peso_nacimiento,
-          id_ternero: registro.id_ternero,
-          aptitud: registro.aptitud,
-        }];
+        sexo: registro.sexo,
+        estatus_nacido: registro.estatus_nacido,
+        peso_nacimiento: registro.peso_nacimiento,
+        id_ternero: registro.id_ternero,
+        aptitud: registro.aptitud,
+      }];
     const aptitudesDetalle = await Db.obtenerCatalogo('aptitudes');
     const nombreAptitud = (id) => {
       const item = aptitudesDetalle.find((aptitud) => String(aptitud.id) === String(id));
@@ -3293,7 +3294,7 @@ async function abrirDetalleRegistro(modulo, uuidLocal, botonOrigen) {
   };
   const encabezado = modulo === 'animales'
     ? (registro.nombre || registro.codigo_rgb_id_animal || 'Animal')
-      + (registro.nombre && registro.codigo_rgb_id_animal ? ' · ' + registro.codigo_rgb_id_animal : '')
+    + (registro.nombre && registro.codigo_rgb_id_animal ? ' · ' + registro.codigo_rgb_id_animal : '')
     : titulosModulo[modulo] + ' · ' + (registro[camposCodigo[modulo]] || 'Registro');
 
   el('modal-detalle-registro-titulo').textContent = encabezado;
@@ -3311,22 +3312,22 @@ async function abrirDetalleRegistro(modulo, uuidLocal, botonOrigen) {
         <h4>${escaparHtml(grupo.titulo)}</h4>
         <dl>
           ${grupo.campos.map(([clave, etiqueta]) => {
-            const valor = extra && clave in extra
-              ? extra[clave]
-              : valorDetalleRegistro(registro, modulo, clave, catalogos);
-            return `
+      const valor = extra && clave in extra
+        ? extra[clave]
+        : valorDetalleRegistro(registro, modulo, clave, catalogos);
+      return `
               <div class="modal-detalle-registro-campo">
                 <dt>${escaparHtml(etiqueta)}</dt>
                 <dd>${escaparHtml(valor)}</dd>
               </div>
             `;
-          }).join('')}
+    }).join('')}
         </dl>
         ${grupo.titulo === 'Ficha del animal' && extra && extra._ficha_animal_uuid_local
-          ? `<div style="margin-top:12px; text-align:right;">
+        ? `<div style="margin-top:12px; text-align:right;">
                <button type="button" class="boton-secundario" id="boton-ver-ficha-animal" style="font-size:12px;">Ver ficha completa del animal</button>
              </div>`
-          : ''}
+        : ''}
       </section>
     `;
   }).join('');
@@ -4207,7 +4208,7 @@ function mostrarAvisoActualizacion() {
   if (pendientes) {
     pendientes.textContent = porSubir > 0
       ? 'Antes de actualizar se enviarán ' + porSubir
-        + (porSubir === 1 ? ' registro que falta subir.' : ' registros que faltan subir.')
+      + (porSubir === 1 ? ' registro que falta subir.' : ' registros que faltan subir.')
       : '';
     pendientes.classList.toggle('oculto', porSubir === 0);
   }
@@ -4397,26 +4398,26 @@ async function mostrarInfoVersion() {
   // Bloque principal: número de versión + fecha de despliegue.
   bloques.push(
     '<div style="background:#f5f5f5; padding:12px 14px; border-radius:8px; margin-bottom:14px;">'
-      + '<div style="font-weight:700; color:#1f2937; font-size:18px;">'
-      + (numero
-          ? escaparHtml(etiquetaVersion(numero))
-          : 'Versión no verificada')
+    + '<div style="font-weight:700; color:#1f2937; font-size:18px;">'
+    + (numero
+      ? escaparHtml(etiquetaVersion(numero))
+      : 'Versión no verificada')
+    + '</div>'
+    + (numero
+      ? '<div style="color:#5d676d; font-size:12px; margin-top:2px;">'
+      + (esNumeracionAnterior(numero)
+        ? 'Numeración de la etapa de demostración (la versión oficial es V1.nnnnn)'
+        : 'Versión oficial de la app sin conexión')
       + '</div>'
-      + (numero
-          ? '<div style="color:#5d676d; font-size:12px; margin-top:2px;">'
-            + (esNumeracionAnterior(numero)
-                ? 'Numeración de la etapa de demostración (la versión oficial es V1.nnnnn)'
-                : 'Versión oficial de la app sin conexión')
-            + '</div>'
-          : '')
-      + (info.fecha
-          ? '<div style="color:#5d676d; font-size:12px; margin-top:4px;">Desplegada el '
-            + escaparHtml(formatearFechaHora(info.fecha + 'T00:00:00')) + '</div>'
-          : '')
-      + (info.cargado_en
-          ? '<div style="color:#5d676d; font-size:12px;">Verificada en este equipo: '
-            + escaparHtml(formatearFechaHora(info.cargado_en)) + '</div>'
-          : '')
+      : '')
+    + (info.fecha
+      ? '<div style="color:#5d676d; font-size:12px; margin-top:4px;">Desplegada el '
+      + escaparHtml(formatearFechaHora(info.fecha + 'T00:00:00')) + '</div>'
+      : '')
+    + (info.cargado_en
+      ? '<div style="color:#5d676d; font-size:12px;">Verificada en este equipo: '
+      + escaparHtml(formatearFechaHora(info.cargado_en)) + '</div>'
+      : '')
     + '</div>'
   );
 
@@ -4424,28 +4425,28 @@ async function mostrarInfoVersion() {
   if (info.error) {
     bloques.push(
       '<div style="background:#fff3cd; border:1px solid #e6d89a; padding:10px 12px; border-radius:8px; font-size:12px; color:#6b5a1e;">'
-        + '<strong>No se pudo verificar contra el servidor.</strong><br>'
-        + 'Motivo: ' + escaparHtml(info.error) + '.<br>'
-        + 'Si estás sin conexión, es normal. La app sigue funcionando con la versión cacheada en este equipo.'
+      + '<strong>No se pudo verificar contra el servidor.</strong><br>'
+      + 'Motivo: ' + escaparHtml(info.error) + '.<br>'
+      + 'Si estás sin conexión, es normal. La app sigue funcionando con la versión cacheada en este equipo.'
       + '</div>'
     );
   } else if (info.notas && info.notas.length) {
     bloques.push(
       '<div style="margin-bottom:14px;">'
-        + '<div style="font-size:11px; font-weight:800; color:#234e35; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:8px;">'
-          + 'Novedades en esta versión'
-        + '</div>'
-        + '<ul style="margin:0; padding-left:18px; font-size:13px; color:#333; line-height:1.6;">'
-          + info.notas.map(function (n) {
-              return '<li style="margin-bottom:4px;">' + escaparHtml(String(n)) + '</li>';
-            }).join('')
-        + '</ul>'
+      + '<div style="font-size:11px; font-weight:800; color:#234e35; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:8px;">'
+      + 'Novedades en esta versión'
+      + '</div>'
+      + '<ul style="margin:0; padding-left:18px; font-size:13px; color:#333; line-height:1.6;">'
+      + info.notas.map(function (n) {
+        return '<li style="margin-bottom:4px;">' + escaparHtml(String(n)) + '</li>';
+      }).join('')
+      + '</ul>'
       + '</div>'
     );
   } else {
     bloques.push(
       '<div style="background:#e7f0fa; border:1px solid #b9d3ec; padding:10px 12px; border-radius:8px; font-size:12px; color:#1e4976; margin-bottom:14px;">'
-        + 'Esta versión no tiene notas registradas. Tu administrador puede agregarlas en el archivo <code>versiones.json</code>.'
+      + 'Esta versión no tiene notas registradas. Tu administrador puede agregarlas en el archivo <code>versiones.json</code>.'
       + '</div>'
     );
   }
@@ -4454,18 +4455,18 @@ async function mostrarInfoVersion() {
   if (info.historial && info.historial.length) {
     bloques.push(
       '<div style="margin-bottom:14px;">'
-        + '<div style="font-size:11px; font-weight:800; color:#234e35; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:6px;">'
-          + 'Versiones anteriores'
-        + '</div>'
-        + '<div style="font-size:12px; color:#333; line-height:1.8;">'
-          + info.historial.map(function (h) {
-              const fecha = h.fecha ? formatearFechaHora(h.fecha + 'T00:00:00') : '—';
-              return '<div style="display:flex; justify-content:space-between; gap:12px;">'
-                + '<span>v' + escaparHtml(String(h.version || '?')) + '</span>'
-                + '<span style="color:#6b6455;">' + escaparHtml(fecha) + '</span>'
-                + '</div>';
-            }).join('')
-        + '</div>'
+      + '<div style="font-size:11px; font-weight:800; color:#234e35; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:6px;">'
+      + 'Versiones anteriores'
+      + '</div>'
+      + '<div style="font-size:12px; color:#333; line-height:1.8;">'
+      + info.historial.map(function (h) {
+        const fecha = h.fecha ? formatearFechaHora(h.fecha + 'T00:00:00') : '—';
+        return '<div style="display:flex; justify-content:space-between; gap:12px;">'
+          + '<span>v' + escaparHtml(String(h.version || '?')) + '</span>'
+          + '<span style="color:#6b6455;">' + escaparHtml(fecha) + '</span>'
+          + '</div>';
+      }).join('')
+      + '</div>'
       + '</div>'
     );
   }
@@ -4479,16 +4480,16 @@ async function mostrarInfoVersion() {
 
   bloques.push(
     '<div style="border-top:1px solid #e5e7eb; padding-top:12px; margin-top:4px;">'
-      + '<div style="font-size:11px; font-weight:800; color:#234e35; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:6px;">'
-        + 'Estado técnico'
-      + '</div>'
-      + '<div style="font-size:11px; color:#5d676d; line-height:1.7;">'
-        + 'Service Worker: <strong>' + escaparHtml(sw) + '</strong><br>'
-        + 'Conectividad: <strong>' + (navigator.onLine ? 'En línea' : 'Sin conexión') + '</strong>'
-        + (info.hash_tecnico
-            ? '<br>Código de compilación: <code style="font-size:11px;">' + escaparHtml(info.hash_tecnico) + '</code>'
-            : '')
-      + '</div>'
+    + '<div style="font-size:11px; font-weight:800; color:#234e35; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:6px;">'
+    + 'Estado técnico'
+    + '</div>'
+    + '<div style="font-size:11px; color:#5d676d; line-height:1.7;">'
+    + 'Service Worker: <strong>' + escaparHtml(sw) + '</strong><br>'
+    + 'Conectividad: <strong>' + (navigator.onLine ? 'En línea' : 'Sin conexión') + '</strong>'
+    + (info.hash_tecnico
+      ? '<br>Código de compilación: <code style="font-size:11px;">' + escaparHtml(info.hash_tecnico) + '</code>'
+      : '')
+    + '</div>'
     + '</div>'
   );
 
@@ -4717,7 +4718,42 @@ function esAnimalActivo(animal) {
     && Number(animal.mestatus_id ?? 1) === 1;
 }
 
-async function numeroServicioParaHembra(codigoHembra, mostrarError = true) {
+/**
+ * Calcula el ciclo y el número del PRÓXIMO servicio desde el historial local.
+ *
+ * Un resultado Vacía/Aborto cierra el servicio, pero no el ciclo: la hembra
+ * vuelve a servicio con el número siguiente del mismo ciclo. Solo un parto
+ * abre el ciclo reproductivo siguiente. Se usa el historial completo (no solo
+ * el servicio abierto) para no volver a numerar desde 1 después de una Vacía.
+ */
+function numeracionServicioDesdeHistorial(codigoHembra, servicios, fechaServicio = '') {
+  const filas = (servicios || [])
+    .filter((servicio) => servicio.codigo_rgb_id_animal_hembra === codigoHembra
+      && Number(servicio.status ?? 1) === 1)
+    .filter((servicio) => !fechaServicio || String(servicio.f_servicio || '') < fechaServicio)
+    .sort((a, b) => String(a.f_servicio || a.created || '').localeCompare(String(b.f_servicio || b.created || ''))
+      || Number(a.id || 0) - Number(b.id || 0));
+
+  let partos = 0;
+  let numero = 0;
+
+  filas.forEach((servicio) => {
+    numero++;
+    const guardado = Number(servicio.nro_servicio || 0);
+    if (guardado > numero) numero = guardado;
+    if (Number(servicio.parto) === 1) {
+      partos++;
+      numero = 0;
+    }
+  });
+
+  return {
+    ciclo_reproductivo: partos + 1,
+    nro_servicio: numero + 1,
+  };
+}
+
+async function numeracionServicioParaHembra(codigoHembra, mostrarError = true) {
   const mensaje = el('form-servicios-mensaje');
   const limpiarMensaje = () => {
     if (mostrarError) mensaje.textContent = '';
@@ -4751,14 +4787,19 @@ async function numeroServicioParaHembra(codigoHembra, mostrarError = true) {
     .sort((a, b) => String(b.f_servicio || b.created || '').localeCompare(String(a.f_servicio || a.created || '')));
 
   limpiarMensaje();
-  if (!activos.length) return 1;
-
-  const servicioActivo = activos[0];
-  if (![4, 5].includes(Number(servicioActivo.medofisiologicos_id))) {
-    return fallar('La hembra ya tiene un servicio activo. Registra el resultado de palpación antes de crear otro.');
+  if (activos.length) {
+    const servicioActivo = activos[0];
+    if (![4, 5].includes(Number(servicioActivo.medofisiologicos_id))) {
+      return fallar('La hembra ya tiene un servicio activo. Registra el resultado de palpación antes de crear otro.');
+    }
   }
 
-  return Number(servicioActivo.nro_servicio || 0) + 1;
+  return numeracionServicioDesdeHistorial(codigoHembra, servicios);
+}
+
+async function numeroServicioParaHembra(codigoHembra, mostrarError = true) {
+  const numeracion = await numeracionServicioParaHembra(codigoHembra, mostrarError);
+  return numeracion ? numeracion.nro_servicio : null;
 }
 
 function fechaProbablePalpacion(fechaServicio, dias) {
@@ -4824,12 +4865,14 @@ async function actualizarDatosDerivadosServicio() {
   const codigoHembra = el('servicios-hembra').value;
   if (!codigoHembra) {
     el('servicios-nro').value = '';
+    el('servicios-ciclo').value = '';
     await calcularFechaProbablePalpacionServicio();
     return;
   }
 
-  const numero = await numeroServicioParaHembra(codigoHembra);
-  el('servicios-nro').value = numero || '';
+  const numeracion = await numeracionServicioParaHembra(codigoHembra);
+  el('servicios-nro').value = numeracion ? numeracion.nro_servicio : '';
+  el('servicios-ciclo').value = numeracion ? numeracion.ciclo_reproductivo : '';
 
   await calcularFechaProbablePalpacionServicio();
 }
@@ -4868,10 +4911,12 @@ async function validarNuevoServicioOffline(datosFormulario) {
   datosFormulario.f_probable_palpacion = fechaProbablePalpacion(datosFormulario.f_servicio, dias);
   if (!datosFormulario.f_probable_palpacion) return 'No se pudo calcular la fecha probable de palpación.';
 
-  const numero = await numeroServicioParaHembra(datosFormulario.codigo_rgb_id_animal_hembra);
-  if (!numero) return el('form-servicios-mensaje').textContent || 'La hembra no es elegible para un nuevo servicio.';
-  datosFormulario.nro_servicio = numero;
-  el('servicios-nro').value = String(numero);
+  const numeracion = await numeracionServicioParaHembra(datosFormulario.codigo_rgb_id_animal_hembra);
+  if (!numeracion) return el('form-servicios-mensaje').textContent || 'La hembra no es elegible para un nuevo servicio.';
+  datosFormulario.nro_servicio = numeracion.nro_servicio;
+  datosFormulario.ciclo_reproductivo = numeracion.ciclo_reproductivo;
+  el('servicios-nro').value = String(numeracion.nro_servicio);
+  el('servicios-ciclo').value = String(numeracion.ciclo_reproductivo);
   el('servicios-fpp').value = datosFormulario.f_probable_palpacion;
 
   const animales = await Animales.listar();
@@ -5513,6 +5558,7 @@ function configurarCamposPorTipoServicio(limpiarIncompatibles = false) {
   }
 
   el('servicios-nro').readOnly = !esEdicion;
+  el('servicios-ciclo').readOnly = true;
   if (limpiarIncompatibles && !esEdicion) {
     BuscadorAnimal.seleccionar(transferencia ? 'servicios-macho' : 'servicios-dona', '');
   }
@@ -5522,6 +5568,7 @@ async function alternarFormularioServicios(mostrar) {
   el('form-servicios-contenedor').classList.toggle('oculto', !mostrar);
   if (mostrar) {
     el('servicios-nro').readOnly = !edicionServiciosUuid;
+    el('servicios-ciclo').readOnly = true;
     el('servicios-hembra').disabled = !!edicionServiciosUuid;
     el('servicios-macho').disabled = !!edicionServiciosUuid;
     el('servicios-dona').disabled = !!edicionServiciosUuid;
@@ -5529,6 +5576,7 @@ async function alternarFormularioServicios(mostrar) {
       restaurarFormularioASuLugar('form-servicios-contenedor', 'form-servicios-anchor');
       el('form-servicios').reset();
       el('servicios-nro').value = '1';
+      el('servicios-ciclo').value = '1';
       el('form-servicios-titulo').textContent = 'Nuevo servicio';
       bloquearCampoAnimal('servicios-hembra', 'servicios-hembra-mostrar', false);
       bloquearCampoAnimal('servicios-macho', 'servicios-macho-mostrar', false);
@@ -5844,7 +5892,7 @@ async function buscarServiciosParaNacimiento() {
     const motivo = motivoServicioNoElegible(servicio, animales);
     const hembra = indice[servicio.codigo_rgb_id_animal_hembra];
     const texto = [servicio.codigo_servicio, servicio.codigo_rgb_id_animal_hembra,
-      hembra && hembra.nombre, hembra && hembra.nro_arete]
+    hembra && hembra.nombre, hembra && hembra.nro_arete]
       .filter(Boolean).join(' ').toLowerCase();
     if (termino && !texto.includes(termino)) continue;
     (motivo ? descartados : elegibles).push({ servicio, motivo });
@@ -5905,7 +5953,7 @@ async function buscarServiciosParaNacimiento() {
     nota.textContent = descartados.length === 1
       ? 'Otro servicio no se puede usar: ' + descartados[0].motivo
       : descartados.length + ' servicios más no se pueden usar (ciclo cerrado, sin palpación positiva, fuera de los '
-        + MESES_MIN_GESTACION + '–' + MESES_MAX_GESTACION + ' meses de gestación, o con parto registrado).';
+      + MESES_MIN_GESTACION + '–' + MESES_MAX_GESTACION + ' meses de gestación, o con parto registrado).';
     lista.appendChild(nota);
   }
 
@@ -6079,12 +6127,12 @@ function ternerosDeNacimiento(registro) {
   return Array.isArray(registro.terneros) && registro.terneros.length
     ? registro.terneros
     : [{
-        sexo: registro.sexo,
-        estatus_nacido: registro.estatus_nacido,
-        peso_nacimiento: registro.peso_nacimiento,
-        id_ternero: registro.id_ternero,
-        aptitud: registro.aptitud,
-      }];
+      sexo: registro.sexo,
+      estatus_nacido: registro.estatus_nacido,
+      peso_nacimiento: registro.peso_nacimiento,
+      id_ternero: registro.id_ternero,
+      aptitud: registro.aptitud,
+    }];
 }
 
 function fichasPorTerneroNacimiento(registro, animales) {
@@ -6178,15 +6226,15 @@ async function manejarFicharNacimiento(nroTernero = null) {
       'Esta cría ya tiene ficha',
       '<p style="margin:0 0 10px;">La cría #' + (indice + 1) + ' de este nacimiento ya fue fichada como animal en el fundo:</p>'
       + '<div style="background:#f5f5f5; padding:10px 12px; border-radius:8px; margin-bottom:12px;">'
-      +   '<div style="font-weight:700; color:#1f2937;">' + escaparHtml(yaExiste.nombre || '(sin nombre)') + '</div>'
-      +   '<div style="color:#5d676d; font-size:12px; margin-top:4px;">'
-      +     'Código: ' + escaparHtml(yaExiste.codigo_rgb_id_animal || '—')
-      +     ' · Arete: ' + escaparHtml(yaExiste.nro_arete || '—')
-      +   '</div>'
+      + '<div style="font-weight:700; color:#1f2937;">' + escaparHtml(yaExiste.nombre || '(sin nombre)') + '</div>'
+      + '<div style="color:#5d676d; font-size:12px; margin-top:4px;">'
+      + 'Código: ' + escaparHtml(yaExiste.codigo_rgb_id_animal || '—')
+      + ' · Arete: ' + escaparHtml(yaExiste.nro_arete || '—')
+      + '</div>'
       + '</div>'
       + '<div style="background:#e7f0fa; border:1px solid #b9d3ec; padding:10px 12px; border-radius:8px; font-size:12px; color:#1e4976;">'
-      +   'El nacimiento queda en modo <strong>solo lectura</strong>. '
-      +   'Si necesitas modificar los datos del animal, andá al módulo <strong>Animales</strong>.'
+      + 'El nacimiento queda en modo <strong>solo lectura</strong>. '
+      + 'Si necesitas modificar los datos del animal, andá al módulo <strong>Animales</strong>.'
       + '</div>'
     );
     return;
@@ -6533,6 +6581,7 @@ async function abrirEdicionServicios(uuidLocal, tarjetaEl) {
   el('servicios-fpp').value = comoFechaInput(registro.f_probable_palpacion);
   el('servicios-tipo').value = String(registro.mservicios_id || '');
   el('servicios-nro').value = String(registro.nro_servicio || 1);
+  el('servicios-ciclo').value = String(registro.ciclo_reproductivo || 1);
   el('servicios-aptitud').value = String(registro.aptitud || '');
   el('servicios-raza').value = String(registro.mrazas_id || '');
   el('servicios-observaciones').value = registro.observaciones || '';
@@ -7054,8 +7103,8 @@ async function renderizarListaControlLote() {
       <div class="chapeta__pie">
         <div class="chapeta__estado">${estadoSyncTexto(registro, estadoTexto)}</div>
         ${modoConsulta
-          ? `<button class="chapeta__boton-ver" type="button" data-ver-registro="${escaparHtml(registro.uuid_local)}" data-modulo="control_sanitario_lotes" aria-label="Ver detalle del control por lote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Ver detalle</button>`
-          : `<button class="chapeta__boton-editar" type="button" data-editar-control-lote="${escaparHtml(registro.uuid_local)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Editar</button>`}
+        ? `<button class="chapeta__boton-ver" type="button" data-ver-registro="${escaparHtml(registro.uuid_local)}" data-modulo="control_sanitario_lotes" aria-label="Ver detalle del control por lote"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Ver detalle</button>`
+        : `<button class="chapeta__boton-editar" type="button" data-editar-control-lote="${escaparHtml(registro.uuid_local)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Editar</button>`}
       </div>
     `;
     contenedor.appendChild(tarjeta);
@@ -7634,8 +7683,8 @@ async function renderizarListaMovimientoRebano() {
       <div class="chapeta__pie">
         <div class="chapeta__estado">${registro.revertido === true ? 'Revertido' : estadoSyncTexto(registro, estadoTexto)}</div>
         ${MovimientoRebano.puedeRevertir(registro)
-          ? `<button class="chapeta__boton-revertir" type="button" data-revertir-movimiento="${escaparHtml(registro.uuid_local)}" aria-label="Revertir el movimiento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Revertir</button>`
-          : ''}
+        ? `<button class="chapeta__boton-revertir" type="button" data-revertir-movimiento="${escaparHtml(registro.uuid_local)}" aria-label="Revertir el movimiento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Revertir</button>`
+        : ''}
         <button class="chapeta__boton-ver" type="button" data-ver-registro="${escaparHtml(registro.uuid_local)}" data-modulo="movimiento_rebano" aria-label="Ver detalle del movimiento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Ver detalle</button>
       </div>
       <div class="chapeta__reversion oculto" data-reversion-panel>
@@ -8123,6 +8172,7 @@ async function manejarGuardarServicios(evento) {
     f_probable_palpacion: el('servicios-fpp').value,
     mservicios_id: el('servicios-tipo').value,
     nro_servicio: el('servicios-nro').value,
+    ciclo_reproductivo: el('servicios-ciclo').value,
     aptitud: el('servicios-aptitud').value,
     mrazas_id: el('servicios-raza').value,
     observaciones: el('servicios-observaciones').value.trim(),
@@ -8365,10 +8415,10 @@ async function manejarEliminarRegistro(modulo, uuidLocal) {
   const yaSincronizado = Number(registro.id) > 0;
   const pregunta = yaSincronizado
     ? '¿Eliminar ' + descripcion + '?\n\n'
-      + 'Se anula tambien en el sistema al sincronizar: deja de aparecer en listados y reportes, '
-      + 'pero el registro queda guardado en el servidor.'
+    + 'Se anula tambien en el sistema al sincronizar: deja de aparecer en listados y reportes, '
+    + 'pero el registro queda guardado en el servidor.'
     : '¿Descartar ' + descripcion + '?\n\n'
-      + 'Todavia no se envio al servidor, asi que se borra directamente de este equipo.';
+    + 'Todavia no se envio al servidor, asi que se borra directamente de este equipo.';
 
   if (!confirm(pregunta)) return;
 
@@ -8428,8 +8478,8 @@ async function renderizarListaControlSanitario() {
         <div class="chapeta__estado">${estadoSyncTexto(registro, estadoTexto)}</div>
         <div class="chapeta__acciones">
         ${modoConsulta
-          ? `<button class="chapeta__boton-ver" type="button" data-ver-registro="${escaparHtml(registro.uuid_local)}" data-modulo="control_sanitario" aria-label="Ver detalle del control sanitario de ${escaparHtml(registro.codigo_rgb_id_animal || 'animal')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Ver detalle</button>`
-          : `<button class="chapeta__boton-editar" type="button" data-editar-cs="${escaparHtml(registro.uuid_local)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Editar</button>
+        ? `<button class="chapeta__boton-ver" type="button" data-ver-registro="${escaparHtml(registro.uuid_local)}" data-modulo="control_sanitario" aria-label="Ver detalle del control sanitario de ${escaparHtml(registro.codigo_rgb_id_animal || 'animal')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Ver detalle</button>`
+        : `<button class="chapeta__boton-editar" type="button" data-editar-cs="${escaparHtml(registro.uuid_local)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Editar</button>
           <button class="chapeta__boton-eliminar" type="button" data-eliminar-registro="${escaparHtml(registro.uuid_local)}" data-modulo="control_sanitario" aria-label="Eliminar el control sanitario de ${escaparHtml(registro.codigo_rgb_id_animal || 'animal')}" title="Eliminar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5"/><path d="M14 11v5"/></svg><span class="chapeta__boton-eliminar-texto">Eliminar</span></button>`}
         </div>
       </div>
@@ -8490,8 +8540,8 @@ async function renderizarListaProduccionLeche() {
         <div class="chapeta__estado">${estadoSyncTexto(registro, estadoTexto)}</div>
         <div class="chapeta__acciones">
         ${modoConsulta
-          ? `<button class="chapeta__boton-ver" type="button" data-ver-registro="${escaparHtml(registro.uuid_local)}" data-modulo="produccion_leche" aria-label="Ver detalle de producción de leche para ${escaparHtml(registro.codigo_rgb_id_animal_hembra || 'animal')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Ver detalle</button>`
-          : `<button class="chapeta__boton-editar" type="button" data-editar-pl="${escaparHtml(registro.uuid_local)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Editar</button>
+        ? `<button class="chapeta__boton-ver" type="button" data-ver-registro="${escaparHtml(registro.uuid_local)}" data-modulo="produccion_leche" aria-label="Ver detalle de producción de leche para ${escaparHtml(registro.codigo_rgb_id_animal_hembra || 'animal')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Ver detalle</button>`
+        : `<button class="chapeta__boton-editar" type="button" data-editar-pl="${escaparHtml(registro.uuid_local)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Editar</button>
           <button class="chapeta__boton-eliminar" type="button" data-eliminar-registro="${escaparHtml(registro.uuid_local)}" data-modulo="produccion_leche" aria-label="Eliminar la producción de leche de ${escaparHtml(registro.codigo_rgb_id_animal_hembra || 'animal')}" title="Eliminar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5"/><path d="M14 11v5"/></svg><span class="chapeta__boton-eliminar-texto">Eliminar</span></button>`}
         </div>
       </div>
@@ -8551,8 +8601,8 @@ async function renderizarListaPesos() {
         <div class="chapeta__estado">${estadoSyncTexto(registro, estadoTexto)}</div>
         <div class="chapeta__acciones">
         ${modoConsulta
-          ? `<button class="chapeta__boton-ver" type="button" data-ver-registro="${escaparHtml(registro.uuid_local)}" data-modulo="pesos" aria-label="Ver detalle del pesaje de ${escaparHtml(registro.codigo_rgb_id_animal || 'animal')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Ver detalle</button>`
-          : `<button class="chapeta__boton-editar" type="button" data-editar-pesos="${escaparHtml(registro.uuid_local)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Editar</button>
+        ? `<button class="chapeta__boton-ver" type="button" data-ver-registro="${escaparHtml(registro.uuid_local)}" data-modulo="pesos" aria-label="Ver detalle del pesaje de ${escaparHtml(registro.codigo_rgb_id_animal || 'animal')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Ver detalle</button>`
+        : `<button class="chapeta__boton-editar" type="button" data-editar-pesos="${escaparHtml(registro.uuid_local)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Editar</button>
           <button class="chapeta__boton-eliminar" type="button" data-eliminar-registro="${escaparHtml(registro.uuid_local)}" data-modulo="pesos" aria-label="Eliminar el pesaje de ${escaparHtml(registro.codigo_rgb_id_animal || 'animal')}" title="Eliminar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5"/><path d="M14 11v5"/></svg><span class="chapeta__boton-eliminar-texto">Eliminar</span></button>`}
         </div>
       </div>
@@ -8622,8 +8672,8 @@ async function renderizarListaServicios() {
         <div class="chapeta__estado">${estadoSyncTexto(registro, estadoTexto)}</div>
         <div class="chapeta__acciones">
         ${modoConsulta
-          ? `<button class="chapeta__boton-ver" type="button" data-ver-registro="${escaparHtml(registro.uuid_local)}" data-modulo="servicios" aria-label="Ver detalle del servicio ${escaparHtml(registro.codigo_servicio || '')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Ver detalle</button>`
-          : `<button class="chapeta__boton-editar" type="button" data-editar-servicios="${escaparHtml(registro.uuid_local)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Editar</button>
+        ? `<button class="chapeta__boton-ver" type="button" data-ver-registro="${escaparHtml(registro.uuid_local)}" data-modulo="servicios" aria-label="Ver detalle del servicio ${escaparHtml(registro.codigo_servicio || '')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Ver detalle</button>`
+        : `<button class="chapeta__boton-editar" type="button" data-editar-servicios="${escaparHtml(registro.uuid_local)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Editar</button>
           <button class="chapeta__boton-eliminar" type="button" data-eliminar-registro="${escaparHtml(registro.uuid_local)}" data-modulo="servicios" aria-label="Eliminar el servicio ${escaparHtml(registro.codigo_servicio || '')}" title="Eliminar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5"/><path d="M14 11v5"/></svg><span class="chapeta__boton-eliminar-texto">Eliminar</span></button>`}
         </div>
       </div>
@@ -8689,7 +8739,7 @@ async function renderizarListaNacimientos() {
 
     const resumenTerneros = ternerosTarjeta.length === 1
       ? (sexoTexto[ternerosTarjeta[0].sexo] || '—')
-        + (Number(ternerosTarjeta[0].estatus_nacido) === 2 ? ' · muerto' : '')
+      + (Number(ternerosTarjeta[0].estatus_nacido) === 2 ? ' · muerto' : '')
       : ternerosTarjeta.length + ' crías';
 
     const tarjeta = document.createElement('article');
@@ -8705,11 +8755,11 @@ async function renderizarListaNacimientos() {
       <div class="chapeta__detalle">${escaparHtml(formatearFecha(registro.f_parto) || '—')} · ${escaparHtml(resumenTerneros)}</div>
       <div class="chapeta__pie">
         <div class="chapeta__estado">${fichado ? 'Fichado · Solo consulta'
-          : cantidadFichadas ? cantidadFichadas + ' de ' + ternerosTarjeta.length + ' crías fichadas'
-            : estadoSyncTexto(registro, estadoTexto)}</div>
+        : cantidadFichadas ? cantidadFichadas + ' de ' + ternerosTarjeta.length + ' crías fichadas'
+          : estadoSyncTexto(registro, estadoTexto)}</div>
         ${modoConsulta || fichado
-          ? `<button class="chapeta__boton-ver" type="button" data-ver-registro="${escaparHtml(registro.uuid_local)}" data-modulo="nacimientos" aria-label="Ver detalle del nacimiento ${escaparHtml(registro.codigo_ternero || '')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Ver detalle</button>`
-          : `<button class="chapeta__boton-editar" type="button" data-editar-nacimientos="${escaparHtml(registro.uuid_local)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Editar</button>`}
+        ? `<button class="chapeta__boton-ver" type="button" data-ver-registro="${escaparHtml(registro.uuid_local)}" data-modulo="nacimientos" aria-label="Ver detalle del nacimiento ${escaparHtml(registro.codigo_ternero || '')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Ver detalle</button>`
+        : `<button class="chapeta__boton-editar" type="button" data-editar-nacimientos="${escaparHtml(registro.uuid_local)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Editar</button>`}
       </div>
     `;
     contenedor.appendChild(tarjeta);
@@ -9181,6 +9231,14 @@ async function renderizarPanelInicio() {
 
   contenedor.innerHTML = html.join('');
 
+  if (globalThis.TableroProductivoOffline) {
+    try {
+      await globalThis.TableroProductivoOffline.insertar(contenedor);
+    } catch (error) {
+      console.warn('No se pudo dibujar el resumen productivo offline:', error);
+    }
+  }
+
   contenedor.querySelectorAll('[data-inicio-ir]').forEach((boton) => {
     boton.addEventListener('click', () => {
       mostrarTab(boton.dataset.inicioIr);
@@ -9296,7 +9354,7 @@ async function manejarEventoSync(detalle) {
   if (!detalle.ok) {
     escribirEstado(detalle.motivo === 'sin_conexion' ? ''
       : detalle.motivo === 'sesion_local' ? 'Trabajando sin conexión. Inicia sesión arriba para sincronizar.'
-      : 'No se pudo sincronizar: ' + detalle.motivo);
+        : 'No se pudo sincronizar: ' + detalle.motivo);
   } else {
     const partes = [];
     if (detalle.enviados) partes.push(detalle.enviados + ' enviado(s)');
@@ -9411,8 +9469,8 @@ document.addEventListener('DOMContentLoaded', () => {
   setInterval(() => { actualizarIndicadorSincronizacion(); }, 60000);
 
   ['cs-animal', 'pl-animal', 'pesos-animal',
-   'servicios-hembra', 'servicios-macho', 'servicios-dona',
-   'nacimientos-hembra', 'nacimientos-macho', 'nacimientos-dona', 'desinc-animal']
+    'servicios-hembra', 'servicios-macho', 'servicios-dona',
+    'nacimientos-hembra', 'nacimientos-macho', 'nacimientos-dona', 'desinc-animal']
     .forEach((idCampo) => BuscadorAnimal.crear(idCampo));
 
   el('form-login').addEventListener('submit', manejarLogin);
@@ -9507,7 +9565,7 @@ document.addEventListener('DOMContentLoaded', () => {
       temporizadorBusqueda = setTimeout(filtrarListaAnimales, 120);
     });
   }
-  el('boton-cancelar-form').addEventListener('click', manejarCancelarFormularioAnimal);  el('form-animal').addEventListener('submit', conGuardiaDeEnvio('form-animal', manejarGuardarAnimal));
+  el('boton-cancelar-form').addEventListener('click', manejarCancelarFormularioAnimal); el('form-animal').addEventListener('submit', conGuardiaDeEnvio('form-animal', manejarGuardarAnimal));
   el('campo-arete').addEventListener('input', programarValidacionLocalArete);
   el('campo-arete').addEventListener('blur', () => {
     /* Formato canónico (mayúsculas, guiones, máx. 15) antes de validar. */

@@ -18,6 +18,7 @@
 require_once "../../../vendor/autoload.php";
 require_once("../../lib/bd/basedatosAdoIbase.php");
 include_once("../../lib/utiles.php");
+require_once(__DIR__ . '/../../../lib/servicio_ciclo_helper.php');
 date_default_timezone_set('America/Caracas');
 session_start();
 $mfundos_id = $_SESSION['mfundos_id'];
@@ -34,7 +35,7 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 
 $bd = new baseClases();
 
-$sql = "select codigo_servicio, codigo_rgb_id_animal_hembra,f_servicio,
+$sql = "select id, codigo_servicio, codigo_rgb_id_animal_hembra,f_servicio,
 											nombre_h,nombre_m,
 											estado_fisiologico,
 											case when (medofisiologicos_id=1 and parto=0)
@@ -52,13 +53,19 @@ $sql = "select codigo_servicio, codigo_rgb_id_animal_hembra,f_servicio,
 												case when estado_servicio=1 then 'ABIERTO'
 													when estado_servicio=2 then 'CERRADO' end estadoservicio,                                              
                                                   
-													estado_servicio,nro_arete,nro_servicio,
+													estado_servicio,nro_arete,nro_servicio,ciclo_reproductivo,
 													(select a.nombre from mfundos a where mfundos_id=a.id) as fundo
 											from Vregservicios  
 											where  mfundos_id=" . $mfundos_id . " and estatus_animal>0 
                                             order by f_servicio asc  ;  ";
 
 $arrp = $bd->select($sql);
+
+$historial = $bd->select("select id, codigo_rgb_id_animal_hembra, parto, nro_servicio
+                            from mregservicios
+                           where mfundos_id=" . (int) $mfundos_id . " and status=1
+                           order by codigo_rgb_id_animal_hembra, f_servicio asc nulls first, id asc");
+$numeracion_servicios = bovs_numerar_servicios_historial($historial ?: array());
 
 
 
@@ -75,7 +82,7 @@ $hojaDeProductos = $documento->getActiveSheet();
 $hojaDeProductos->setTitle("Servicio Hembras");
 
 # Escribir encabezado de los productos
-$encabezado = ["ID SERVICIO", "Código/ Hembra", "Nro Arete/ Microchip", "Nombre/ Hembra", "Fecha del Servicio", "Estado Fisiológico", "Estatus Animal", "Nro de Servicio", "Nombre/ MACHO"];
+$encabezado = ["ID SERVICIO", "Código/ Hembra", "Nro Arete/ Microchip", "Nombre/ Hembra", "Fecha del Servicio", "Estado Fisiológico", "Estatus Animal", "Nro de Servicio", "Ciclo Reproductivo", "Nombre/ MACHO"];
 # El último argumento es por defecto A1 pero lo pongo para que se explique mejor
 $hojaDeProductos->fromArray($encabezado, null, 'A1');
 
@@ -92,6 +99,7 @@ $styleArray = [
 
 $hojaDeProductos->getStyle('C')->applyFromArray($styleArray);
 $hojaDeProductos->getStyle('H')->applyFromArray($styleArray);
+$hojaDeProductos->getStyle('I')->applyFromArray($styleArray);
 
 foreach ($arrp as $data) {
     # Obtener los datos de la base de datos
@@ -111,19 +119,25 @@ foreach ($arrp as $data) {
     $hojaDeProductos->getColumnDimension('H')->setAutoSize(true);
     $hojaDeProductos->getColumnDimension('I')->setAutoSize(true);
     $hojaDeProductos->getColumnDimension('J')->setAutoSize(true);
+    $hojaDeProductos->getColumnDimension('K')->setAutoSize(true);
 
 
     # Escribirlos en el documento
     $hojaDeProductos->setCellValueByColumnAndRow(1, $numeroDeFila, $data['codigo_servicio']);
-    $hojaDeProductos->setCellValueByColumnAndRow(2, $numeroDeFila,  $data['codigo_rgb_id_animal_hembra']);
-    $hojaDeProductos->setCellValueByColumnAndRow(3, $numeroDeFila,  $data['nro_arete']);
-    $hojaDeProductos->setCellValueByColumnAndRow(4, $numeroDeFila,  $data['nombre_h']);
+    $hojaDeProductos->setCellValueByColumnAndRow(2, $numeroDeFila, $data['codigo_rgb_id_animal_hembra']);
+    $hojaDeProductos->setCellValueByColumnAndRow(3, $numeroDeFila, $data['nro_arete']);
+    $hojaDeProductos->setCellValueByColumnAndRow(4, $numeroDeFila, $data['nombre_h']);
 
-    $hojaDeProductos->setCellValueByColumnAndRow(5, $numeroDeFila,  $fecha_servicio);
-    $hojaDeProductos->setCellValueByColumnAndRow(6, $numeroDeFila,  $data['estado_fisiologico']);
-    $hojaDeProductos->setCellValueByColumnAndRow(7, $numeroDeFila,  $data['condicion']);
-    $hojaDeProductos->setCellValueByColumnAndRow(8, $numeroDeFila,  $data['nro_servicio']);
-    $hojaDeProductos->setCellValueByColumnAndRow(9, $numeroDeFila,  $data['nombre_m']);
+    $hojaDeProductos->setCellValueByColumnAndRow(5, $numeroDeFila, $fecha_servicio);
+    $hojaDeProductos->setCellValueByColumnAndRow(6, $numeroDeFila, $data['estado_fisiologico']);
+    $hojaDeProductos->setCellValueByColumnAndRow(7, $numeroDeFila, $data['condicion']);
+    $num_fila = isset($numeracion_servicios[$data['codigo_rgb_id_animal_hembra']][(int) $data['id']])
+        ? $numeracion_servicios[$data['codigo_rgb_id_animal_hembra']][(int) $data['id']]
+        : array('nro_servicio' => $data['nro_servicio'], 'ciclo_reproductivo' => $data['ciclo_reproductivo']);
+
+    $hojaDeProductos->setCellValueByColumnAndRow(8, $numeroDeFila, $num_fila['nro_servicio']);
+    $hojaDeProductos->setCellValueByColumnAndRow(9, $numeroDeFila, $num_fila['ciclo_reproductivo']);
+    $hojaDeProductos->setCellValueByColumnAndRow(10, $numeroDeFila, $data['nombre_m']);
 
     $numeroDeFila++;
     $fundo = $data['fundo'];

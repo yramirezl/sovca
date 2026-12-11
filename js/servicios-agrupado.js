@@ -119,6 +119,8 @@
             g.arete             = String(ult.nro_arete || '').trim();
             g.ultimo            = ult.f_servicio || '';
             g.ultimo_orden      = String(ult.f_servicio_orden || '');
+            g.ciclo             = Number(ult.ciclo_reproductivo || 0);
+            g.nro_ultimo        = Number(ult.nro_servicio || 0);
             g.estado_fisio      = String(vigente.estado_fisiologico || '').trim();
             g.estatus           = String(vigente.estatus_servicio || '').trim();
             g.condicion         = String(vigente.condicion || '').trim();
@@ -193,6 +195,7 @@
 
             html += '<tr' + (esVigente ? ' class="sv-fila-vigente"' : '') + '>'
                  +    '<td data-l="Fecha" class="sv-num"><strong>' + esc(s.f_servicio || '—') + '</strong></td>'
+                 +    '<td data-l="Ciclo reproductivo" class="sv-num">' + esc(s.ciclo_reproductivo || '—') + '</td>'
                  +    '<td data-l="Nro servicio" class="sv-num">' + esc(s.nro_servicio || '—') + '</td>'
                  +    '<td data-l="Servicio">'
                  +      (esVigente
@@ -216,6 +219,8 @@
     function bloqueHtml(g, indice) {
         var meta = [];
         if (g.arete) meta.push('Arete ' + g.arete);
+        if (g.ciclo > 0) meta.push('Ciclo ' + g.ciclo);
+        if (g.nro_ultimo > 0) meta.push('Servicio ' + g.nro_ultimo);
 
         return '<article class="sv-animal" data-indice="' + indice + '" data-codigo="' + esc(g.codigo) + '">'
              +   '<div class="sv-animal__cab" role="button" tabindex="0" aria-expanded="false"'
@@ -350,7 +355,7 @@
         if (!detalle.getAttribute('data-render')) {
             detalle.innerHTML = '<table class="sv-tabla">'
                 + '<thead><tr>'
-                +   '<th>Fecha</th><th>Nro</th><th>Servicio</th>'
+                +   '<th>Fecha</th><th>Ciclo</th><th>Servicio Nro</th><th>Servicio</th>'
                 +   '<th>Est. fisiológico</th><th>Estatus reproductivo</th><th>Macho</th><th></th>'
                 + '</tr></thead>'
                 + '<tbody>' + filasHtml(grupo) + '</tbody>'

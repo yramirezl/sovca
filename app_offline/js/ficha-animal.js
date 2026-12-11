@@ -524,7 +524,8 @@ const FichaAnimal = {
     const visibles = servicios.slice(0, 5);
     const items = visibles.map((servicio) => {
       const tipo = datos.nombreDe(datos.catalogs.tiposServicio, servicio.mservicios_id);
-      const titulo = (tipo || 'Servicio') + ' N° ' + (servicio.nro_servicio || '—');
+      const titulo = (tipo || 'Servicio') + ' N° ' + (servicio.nro_servicio || '—')
+        + (servicio.ciclo_reproductivo ? ' · ciclo ' + servicio.ciclo_reproductivo : '');
       const partes = [];
 
       const contraparte = servicio.codigo_rgb_id_animal_hembra === datos.codigoAnimal

@@ -434,6 +434,7 @@
     Selector.prototype.filaHtml = function (fila) {
         var disponible = (String(fila.disponible) === '1');
         var nro_servicio = parseInt(fila.nro_servicio, 10);
+        var ciclo_reproductivo = parseInt(fila.ciclo_reproductivo, 10);
         var tieneEtiqueta = (fila.etiqueta !== undefined && fila.etiqueta !== null && String(fila.etiqueta) !== '');
         var etiqueta = '';
 
@@ -454,6 +455,9 @@
 
             if (nro_servicio > 0) {
                 etiqueta += ' · serv. ' + nro_servicio;
+                if (ciclo_reproductivo > 0) {
+                    etiqueta += ' · ciclo ' + ciclo_reproductivo;
+                }
             }
         } else {
             etiqueta = (fila.condicion === '') ? 'En servicio' : fila.condicion;

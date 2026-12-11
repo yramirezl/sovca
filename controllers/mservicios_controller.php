@@ -14,6 +14,8 @@ require_once '../models/Vcontrolservicio.php';
 include '../lib/sanitizar.php';
 require_once '../lib/estatus_animal_helper.php';
 require_once '../lib/fecha_secado_helper.php';
+require_once __DIR__ . '/../lib/validacion_fechas_helper.php';
+require_once __DIR__ . '/../lib/servicio_ciclo_helper.php';
 
 date_default_timezone_set('America/Caracas');
 
@@ -34,13 +36,13 @@ function bovs_servicio_entero($valor)
         return 0;
     }
 
-    $valor = trim((string)$valor);
+    $valor = trim((string) $valor);
 
     if ($valor === '' || $valor === '*' || !is_numeric($valor)) {
         return 0;
     }
 
-    return (int)$valor;
+    return (int) $valor;
 }
 
 /**
@@ -114,8 +116,8 @@ switch ($action) {
             session_start();
         }
 
-        $mfundos_id = (int)$_SESSION['mfundos_id'];
-        $cod_hembra = trim((string)(isset($_POST['cod_animal_h']) ? $_POST['cod_animal_h'] : ''));
+        $mfundos_id = (int) $_SESSION['mfundos_id'];
+        $cod_hembra = trim((string) (isset($_POST['cod_animal_h']) ? $_POST['cod_animal_h'] : ''));
 
         if ($cod_hembra === '') {
             echo json_encode(array('ok' => false, 'total' => 0, 'html' => ''));
@@ -131,7 +133,7 @@ switch ($action) {
         );
 
         $total = $abiertos ? count($abiertos) : 0;
-        $html  = '';
+        $html = '';
 
         if ($total > 1) {
             $fechas = array();
@@ -143,12 +145,12 @@ switch ($action) {
             $lista_fechas = $fechas ? ' (' . implode(', ', $fechas) . ')' : '';
 
             $html = '<div class="bovs-aviso-ciclo bovs-aviso-ciclo--alerta">'
-                  . '<i class="fa fa-exclamation-triangle"></i>'
-                  . '<div><strong>Esta hembra tiene ' . $total . ' servicios abiertos' . htmlspecialchars($lista_fechas, ENT_QUOTES, 'UTF-8') . '.</strong> '
-                  . 'Solo el más reciente debe quedar vigente. Antes de continuar, registra en '
-                  . '<strong>Control</strong> la palpación, el parto o el aborto de los anteriores para cerrarlos.'
-                  . '</div>'
-                  . '</div>';
+                . '<i class="fa fa-exclamation-triangle"></i>'
+                . '<div><strong>Esta hembra tiene ' . $total . ' servicios abiertos' . htmlspecialchars($lista_fechas, ENT_QUOTES, 'UTF-8') . '.</strong> '
+                . 'Solo el más reciente debe quedar vigente. Antes de continuar, registra en '
+                . '<strong>Control</strong> la palpación, el parto o el aborto de los anteriores para cerrarlos.'
+                . '</div>'
+                . '</div>';
         } elseif ($total === 1) {
             $ref = $abiertos[0]->f_servicio;
 
@@ -159,20 +161,20 @@ switch ($action) {
 
                 if ($meses >= 12) {
                     $html = '<div class="bovs-aviso-ciclo bovs-aviso-ciclo--info">'
-                          . '<i class="fa fa-clock-o"></i>'
-                          . '<div>Su ciclo abierto más antiguo es del <strong>' . $ref->format('d-m-Y') . '</strong>'
-                          . ' (hace ' . $meses . ' meses). Si ese ciclo ya terminó, regístralo en '
-                          . '<strong>Control</strong> para que su estatus reproductivo quede al día.'
-                          . '</div>'
-                          . '</div>';
+                        . '<i class="fa fa-clock-o"></i>'
+                        . '<div>Su ciclo abierto más antiguo es del <strong>' . $ref->format('d-m-Y') . '</strong>'
+                        . ' (hace ' . $meses . ' meses). Si ese ciclo ya terminó, regístralo en '
+                        . '<strong>Control</strong> para que su estatus reproductivo quede al día.'
+                        . '</div>'
+                        . '</div>';
                 }
             }
         }
 
         echo json_encode(array(
-            'ok'    => true,
+            'ok' => true,
             'total' => $total,
-            'html'  => $html
+            'html' => $html
         ));
         break;
 
@@ -193,8 +195,8 @@ switch ($action) {
             session_start();
         }
 
-        $mfundos_id = (int)$_SESSION['mfundos_id'];
-        $texto = trim((string)(isset($_POST['texto']) ? $_POST['texto'] : ''));
+        $mfundos_id = (int) $_SESSION['mfundos_id'];
+        $texto = trim((string) (isset($_POST['texto']) ? $_POST['texto'] : ''));
 
         if ($texto === '') {
             echo json_encode(array('ok' => false, 'html' => ''));
@@ -223,7 +225,7 @@ switch ($action) {
             /* ¿El código pertenece a otro fundo? (SOVCA-032-0125) */
             $otro_fundo = 0;
             if (preg_match('/^SOVCA-0*(\d+)-/i', $texto, $partes)) {
-                $otro_fundo = (int)$partes[1];
+                $otro_fundo = (int) $partes[1];
             }
 
             if ($otro_fundo > 0 && $otro_fundo !== $mfundos_id) {
@@ -247,24 +249,30 @@ switch ($action) {
         }
 
         $animal = $animales[0];
-        $codigo = (string)$animal->codigo_rgb_id_animal;
-        $nombre = trim((string)$animal->nombre);
+        $codigo = (string) $animal->codigo_rgb_id_animal;
+        $nombre = trim((string) $animal->nombre);
         $ref = '<strong>' . htmlspecialchars($codigo . ($nombre !== '' ? ' · ' . $nombre : ''), ENT_QUOTES, 'UTF-8') . '</strong>';
 
         /* ---------- 2) Sexo ---------- */
-        if ((int)$animal->sexo !== 1) {
-            $html = aviso_diagnostico('alerta', 'fa-mars',
-                $ref . ' es un <strong>macho</strong>. El servicio reproductivo se registra sobre hembras.');
+        if ((int) $animal->sexo !== 1) {
+            $html = aviso_diagnostico(
+                'alerta',
+                'fa-mars',
+                $ref . ' es un <strong>macho</strong>. El servicio reproductivo se registra sobre hembras.'
+            );
             echo json_encode(array('ok' => true, 'html' => $html));
             break;
         }
 
         /* ---------- 3) Estatus del animal ---------- */
-        if ((int)$animal->mestatus_id !== 1) {
-            $estatus = trim((string)$animal->estatus_nombre);
-            $html = aviso_diagnostico('alerta', 'fa-ban',
+        if ((int) $animal->mestatus_id !== 1) {
+            $estatus = trim((string) $animal->estatus_nombre);
+            $html = aviso_diagnostico(
+                'alerta',
+                'fa-ban',
                 $ref . ' está en estado <strong>' . htmlspecialchars($estatus !== '' ? $estatus : ('#' . $animal->mestatus_id), ENT_QUOTES, 'UTF-8') . '</strong>. '
-                . 'Solo se les registra servicio a animales <strong>ACTIVOS</strong>.');
+                . 'Solo se les registra servicio a animales <strong>ACTIVOS</strong>.'
+            );
             echo json_encode(array('ok' => true, 'html' => $html));
             break;
         }
@@ -298,22 +306,28 @@ switch ($action) {
         if ($abiertos) {
             $abierto = $abiertos[0];
             $fecha = ($abierto->f_servicio instanceof DateTime) ? $abierto->f_servicio->format('d-m-Y') : '';
-            $estado = trim((string)$abierto->estado);
-            $fisio = (int)$abierto->medofisiologicos_id;
+            $estado = trim((string) $abierto->estado);
+            $fisio = (int) $abierto->medofisiologicos_id;
 
             if (in_array($fisio, array(1, 2, 3), true)) {
-                $html = aviso_diagnostico('info', 'fa-lock',
+                $html = aviso_diagnostico(
+                    'info',
+                    'fa-lock',
                     $ref . ' tiene un <strong>servicio abierto</strong>'
                     . ($fecha !== '' ? ' del <strong>' . $fecha . '</strong>' : '')
                     . ($estado !== '' ? ' en estado <strong>' . htmlspecialchars($estado, ENT_QUOTES, 'UTF-8') . '</strong>' : '')
                     . '.<br>Para registrar un servicio nuevo, primero carga el <strong>Control</strong> '
-                    . '(palpación, parto o aborto) y cierra ese ciclo.');
+                    . '(palpación, parto o aborto) y cierra ese ciclo.'
+                );
             } else {
-                $html = aviso_diagnostico('info', 'fa-info-circle',
+                $html = aviso_diagnostico(
+                    'info',
+                    'fa-info-circle',
                     $ref . ' figura con un ciclo abierto del '
                     . ($fecha !== '' ? '<strong>' . $fecha . '</strong>' : 'ciclo anterior')
                     . ' pero sin gestación activa. Debería aparecer en el listado: '
-                    . 'pulsa el botón <strong>recargar</strong> del buscador o escríbela completa.');
+                    . 'pulsa el botón <strong>recargar</strong> del buscador o escríbela completa.'
+                );
             }
 
             echo json_encode(array('ok' => true, 'html' => $html));
@@ -321,9 +335,12 @@ switch ($action) {
         }
 
         /* ---------- 6) Existe y no tiene ciclos abiertos ---------- */
-        $html = aviso_diagnostico('info', 'fa-info-circle',
+        $html = aviso_diagnostico(
+            'info',
+            'fa-info-circle',
             $ref . ' está activa y sin servicios abiertos, así que sí puede recibir servicio.<br>'
-            . 'Escríbela completa o selecciónala de la lista para continuar.');
+            . 'Escríbela completa o selecciónala de la lista para continuar.'
+        );
 
         echo json_encode(array('ok' => true, 'html' => $html));
         break;
@@ -339,14 +356,17 @@ switch ($action) {
 
         if ($nro_arete_codigo == '') {
 
-            $resp = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-warning alert-dismissable">
+            $resp = array(
+                'resultado' => 'error',
+                'mensaje' => '<div class="alert alert-warning alert-dismissable">
             <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
             <h4>
             <i class="icon fa fa-warning"></i>
             Alerta!
             </h4>
             Debe Ingresar el Código o Número de Arete de la HEMBRA.
-            </div>');
+            </div>'
+            );
         } else {
 
             session_start();
@@ -370,7 +390,7 @@ switch ($action) {
                 $cadena_2 = "and codigo_rgb_id_animal_hembra='$cod_rgb_animal' ";
 
                 $criterio = 'Código';
-            } else   if ($buscar == 2) {
+            } else if ($buscar == 2) {
 
                 $nro_arete = $nro_arete_codigo;
 
@@ -403,14 +423,17 @@ switch ($action) {
                     );
 
                     if ($error_edad_dona !== '') {
-                        $resp = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-danger alert-dismissable">
+                        $resp = array(
+                            'resultado' => 'error',
+                            'mensaje' => '<div class="alert alert-danger alert-dismissable">
                   <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
                   <h4>
                   <i class="icon fa fa-ban"></i>
                   Alerta!
                   </h4>
                  ' . $error_edad_dona . '
-                  </div>');
+                  </div>'
+                        );
 
                         break;
                     }
@@ -440,14 +463,17 @@ switch ($action) {
                     break;
                 }
             } else {
-                $resp = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-danger alert-dismissable">
+                $resp = array(
+                    'resultado' => 'error',
+                    'mensaje' => '<div class="alert alert-danger alert-dismissable">
                     <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
                     <h4>
                     <i class="icon fa fa-ban"></i>
                     Alerta!
                     </h4>
                     No existe una HEMBRA DONADORA (estatus ' . bovs_estatus_animal_donante_descripcion(1) . ') con el ' . $criterio . ' [' . $nro_arete_codigo . '] !!.
-                    </div>');
+                    </div>'
+                );
 
                 /* OJO: este break sale del switch (no de un bucle), por eso la
                    respuesta se imprime antes de salir. */
@@ -479,7 +505,7 @@ switch ($action) {
         session_start();
         $mfundos_id = intval($_SESSION['mfundos_id']);
 
-        $rol    = isset($_POST['rol'])    ? $_POST['rol'] : '';
+        $rol = isset($_POST['rol']) ? $_POST['rol'] : '';
         $tipo_s = isset($_POST['tipo_s']) ? intval($_POST['tipo_s']) : 0;
 
         $filas = array();
@@ -489,10 +515,10 @@ switch ($action) {
 
             if ($tipo_s == 2) {
                 $cad_estatus = 'and ' . bovs_estatus_animal_donante_sql(2);
-                $condicion   = 'Donador';
+                $condicion = 'Donador';
             } else {
                 $cad_estatus = 'and estatus_animal=1';
-                $condicion   = 'Toro de monta';
+                $condicion = 'Toro de monta';
             }
 
             /* Edad mínima del macho: parámetro configurable
@@ -519,12 +545,12 @@ switch ($action) {
                 $disponible = ($edad_dias === null || intval($edad_dias) >= $minimo_dias) ? 1 : 0;
 
                 $filas[] = array(
-                    'codigo'       => $rs->codigo_rgb_id_animal,
-                    'nro_arete'    => ($rs->nro_arete === null) ? '' : $rs->nro_arete,
-                    'nombre'       => ($rs->nombre === null) ? '' : $rs->nombre,
-                    'edad_meses'   => ($rs->edad_meses === null) ? '' : intval($rs->edad_meses),
-                    'condicion'    => ($disponible == 1) ? $condicion : 'Muy joven',
-                    'disponible'   => $disponible,
+                    'codigo' => $rs->codigo_rgb_id_animal,
+                    'nro_arete' => ($rs->nro_arete === null) ? '' : $rs->nro_arete,
+                    'nombre' => ($rs->nombre === null) ? '' : $rs->nombre,
+                    'edad_meses' => ($rs->edad_meses === null) ? '' : intval($rs->edad_meses),
+                    'condicion' => ($disponible == 1) ? $condicion : 'Muy joven',
+                    'disponible' => $disponible,
                     'nro_servicio' => 0
                 );
             }
@@ -549,14 +575,48 @@ switch ($action) {
                 isset($_SESSION['tipo_ganaderia']) ? (int) $_SESSION['tipo_ganaderia'] : 0
             );
 
-            $sql = "select distinct on (a.codigo_rgb_id_animal)
+            $sql = "with historial as (
+                           select mfundos_id, codigo_rgb_id_animal_hembra, parto, nro_servicio,
+                                  sum(case when parto = 1 then 1 else 0 end) over (
+                                      partition by mfundos_id, codigo_rgb_id_animal_hembra
+                                      order by f_servicio asc nulls first, id asc
+                                      rows between unbounded preceding and current row
+                                  ) as partos_acum
+                             from mregservicios
+                            where mfundos_id = " . $mfundos_id . " and status = 1
+                       ),
+                       totales as (
+                           select mfundos_id, codigo_rgb_id_animal_hembra,
+                                  max(partos_acum) as partos_total
+                             from historial
+                            group by mfundos_id, codigo_rgb_id_animal_hembra
+                       ),
+                       siguiente as (
+                           select h.mfundos_id, h.codigo_rgb_id_animal_hembra,
+                                  coalesce(t.partos_total, 0) + 1 as ciclo_siguiente,
+                                  greatest(
+                                      coalesce(max(h.nro_servicio) filter (
+                                          where h.parto = 0 and h.partos_acum = t.partos_total
+                                      ), 0),
+                                      count(*) filter (
+                                          where h.parto = 0 and h.partos_acum = t.partos_total
+                                      )
+                                  ) + 1 as nro_siguiente
+                             from historial h
+                             left join totales t
+                               on t.mfundos_id = h.mfundos_id
+                              and t.codigo_rgb_id_animal_hembra = h.codigo_rgb_id_animal_hembra
+                            group by h.mfundos_id, h.codigo_rgb_id_animal_hembra, t.partos_total
+                       )
+                       select distinct on (a.codigo_rgb_id_animal)
                            a.codigo_rgb_id_animal                  as codigo,
                            coalesce(a.nro_arete, '')                as nro_arete,
                            coalesce(a.nombre, '')                   as nombre,
                            " . $edad_sql . "::int                    as edad_meses,
                            coalesce(c.medofisiologicos_id, 0)       as medofisiologicos_id,
                            coalesce(ef.nombre, '')                  as estado,
-                           coalesce(c.nro_servicio, 0)              as nro_servicio,
+                           coalesce(s.nro_siguiente, 1)             as nro_servicio,
+                           coalesce(s.ciclo_siguiente, 1)           as ciclo_reproductivo,
                            case when c.id is null then 0 else 1 end as en_servicio
                       from manimales a
                       left join mregservicios c on c.codigo_rgb_id_animal_hembra = a.codigo_rgb_id_animal
@@ -564,6 +624,8 @@ switch ($action) {
                                                and c.status = 1
                                                and c.estatus_ciclo = 1
                       left join mestadofisiologicos ef on ef.id = c.medofisiologicos_id
+                      left join siguiente s on s.mfundos_id = a.mfundos_id
+                                            and s.codigo_rgb_id_animal_hembra = a.codigo_rgb_id_animal
                      where a.mfundos_id = " . $mfundos_id . "
                        and a.mestatus_id = 1
                        and a.sexo = 1
@@ -575,8 +637,8 @@ switch ($action) {
             foreach (Manimale::find_by_sql($sql) as $rs) {
 
                 $en_servicio = intval($rs->en_servicio);
-                $medofisio   = intval($rs->medofisiologicos_id);
-                $nro_ctl     = intval($rs->nro_servicio);
+                $medofisio = intval($rs->medofisiologicos_id);
+                $nro_ctl = intval($rs->nro_servicio);
 
                 if ($es_donadora) {
                     /* La DONADORA se insemina justamente para producir el embrión:
@@ -593,23 +655,24 @@ switch ($action) {
                 $estado = ($rs->estado === null) ? '' : $rs->estado;
 
                 $filas[] = array(
-                    'codigo'       => $rs->codigo,
-                    'nro_arete'    => ($rs->nro_arete === null) ? '' : $rs->nro_arete,
-                    'nombre'       => ($rs->nombre === null) ? '' : $rs->nombre,
-                    'edad_meses'   => intval($rs->edad_meses),
-                    'condicion'    => $es_donadora ? 'Donadora' : (($disponible == 1) ? 'Hembra' : $estado),
-                    'disponible'   => $disponible,
-                    'nro_servicio' => ($en_servicio == 0) ? 1 : ($nro_ctl + 1)
+                    'codigo' => $rs->codigo,
+                    'nro_arete' => ($rs->nro_arete === null) ? '' : $rs->nro_arete,
+                    'nombre' => ($rs->nombre === null) ? '' : $rs->nombre,
+                    'edad_meses' => intval($rs->edad_meses),
+                    'condicion' => $es_donadora ? 'Donadora' : (($disponible == 1) ? 'Hembra' : $estado),
+                    'disponible' => $disponible,
+                    'nro_servicio' => intval($rs->nro_servicio),
+                    'ciclo_reproductivo' => intval($rs->ciclo_reproductivo)
                 );
             }
         }
 
         echo json_encode(array(
             'resultado' => 'ok',
-            'rol'       => $rol,
-            'tipo_s'    => $tipo_s,
-            'filas'     => $filas,
-            'total'     => count($filas)
+            'rol' => $rol,
+            'tipo_s' => $tipo_s,
+            'filas' => $filas,
+            'total' => count($filas)
         ));
 
         break;
@@ -623,79 +686,101 @@ switch ($action) {
            listado (la vista une con mtiposervicios) y no se podía unificar. */
         if ((string) $tipo_servicio === '' || (int) $tipo_servicio <= 0) {
 
-            $respuesta = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-warning alert-dismissable">
+            $respuesta = array(
+                'resultado' => 'error',
+                'mensaje' => '<div class="alert alert-warning alert-dismissable">
         <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
         <h4>
         <i class="icon fa fa-warning"></i>
         Alerta!
         </h4>
         Seleccione el Tipo de Servicio (MONTAS, INSEMINACIÓN o TRANSFERENCIA).
-        </div>');
+        </div>'
+            );
         } else if ($cod_animal_h == '') {
 
-            $respuesta = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-warning alert-dismissable">
+            $respuesta = array(
+                'resultado' => 'error',
+                'mensaje' => '<div class="alert alert-warning alert-dismissable">
         <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
         <h4>
         <i class="icon fa fa-warning"></i>
         Alerta!
         </h4>
         Ingrese El Código de la Hembra.
-        </div>');
+        </div>'
+            );
         } else if (($tipo_servicio == 3) && ($cod_animal_dona == '')) {
 
-            $respuesta = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-warning alert-dismissable">
+            $respuesta = array(
+                'resultado' => 'error',
+                'mensaje' => '<div class="alert alert-warning alert-dismissable">
         <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
         <h4>
         <i class="icon fa fa-warning"></i>
         Alerta!
         </h4>
         Ingrese El Código de la Hembra Donadora.
-        </div>');
+        </div>'
+            );
         } else if (($tipo_servicio != 3) && ($cod_animal_m == '')) {
 
-            $respuesta = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-warning alert-dismissable">
+            $respuesta = array(
+                'resultado' => 'error',
+                'mensaje' => '<div class="alert alert-warning alert-dismissable">
         <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
         <h4>
         <i class="icon fa fa-warning"></i>
         Alerta!
         </h4>
         Ingrese El Código del Macho.
-        </div>');
-        } else if (($error_edad_hembra = bovs_error_edad_hembra(
+        </div>'
+            );
+        } else if (
+            ($error_edad_hembra = bovs_error_edad_hembra(
                 $cod_animal_h,
                 intval($_SESSION['mfundos_id']),
                 intval($_SESSION['tipo_ganaderia'])
-            )) !== '') {
+            )) !== ''
+        ) {
 
             /* Última barrera: el listado y la búsqueda ya filtran por edad,
                pero el servicio también puede llegar con un código escrito a
                mano. En ovinos/caprinos el mínimo son 210 días. */
-            $respuesta = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-danger alert-dismissable">
+            $respuesta = array(
+                'resultado' => 'error',
+                'mensaje' => '<div class="alert alert-danger alert-dismissable">
         <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
         <h4>
         <i class="icon fa fa-ban"></i>
         Alerta!
         </h4>
         ' . $error_edad_hembra . '
-        </div>');
-        } else if (($tipo_servicio != 3)
+        </div>'
+            );
+        } else if (
+            ($tipo_servicio != 3)
             && ($error_edad_macho = bovs_error_edad_macho(
                 $cod_animal_m,
                 intval($_SESSION['mfundos_id']),
                 intval($_SESSION['tipo_ganaderia'])
-            )) !== '') {
+            )) !== ''
+        ) {
 
             /* Última barrera: el listado y la búsqueda ya filtran por edad,
                pero el servicio también puede llegar con un código escrito a
                mano. La edad mínima es configurable (Parámetros → Períodos). */
-            $respuesta = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-danger alert-dismissable">
+            $respuesta = array(
+                'resultado' => 'error',
+                'mensaje' => '<div class="alert alert-danger alert-dismissable">
         <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
         <h4>
         <i class="icon fa fa-ban"></i>
         Alerta!
         </h4>
         ' . $error_edad_macho . '
-        </div>');
+        </div>'
+            );
         } else {
             //( A ) si se escribe un nombre se consulta si ya existe...
 
@@ -722,38 +807,14 @@ switch ($action) {
 
 
 
-            $consulta_ciclo_activo = Mregservicio::find_by_sql("select  ciclo_reproductivo
-                                            from Mregservicios where codigo_rgb_id_animal_hembra='$cod_animal_h' 
-                                            and estatus_ciclo=1  ;");
-
-            $consulta_max_ciclo_activo = Mregservicio::find_by_sql("select  max(ciclo_reproductivo) as max_ciclo
-                                            from Mregservicios where codigo_rgb_id_animal_hembra='$cod_animal_h' ;");
-
-            $ciclo_activo = 0;
-
-            if ($consulta_ciclo_activo != null) {
-
-                foreach ($consulta_ciclo_activo as $rs_ciclo_activo) {
-                    $ciclo_activo = $rs_ciclo_activo->ciclo_reproductivo;
-                }
-            }
-
-            $new_ciclo = 0;
-            if ($consulta_max_ciclo_activo != null) {
-                foreach ($consulta_max_ciclo_activo as $rs_max_ciclo_activo) {
-                    $new_ciclo = $rs_max_ciclo_activo->max_ciclo + 1;
-                }
-            }
-            $ciclo_new_activo = 1;
-
-            if ($ciclo_activo > 0) {
-
-                $ciclo_new_activo = $ciclo_activo;
-            } else   if ($new_ciclo  > 0) {
-
-                $ciclo_new_activo = $new_ciclo;
-            }
-
+            /* Ciclo por parto y número de intento dentro del ciclo. */
+            $numeracion_servicio = bovs_servicio_siguiente_numeracion(
+                $mfundos_id,
+                $cod_animal_h,
+                $fecha_servicio
+            );
+            $nro_servicio = $numeracion_servicio['nro_servicio'];
+            $ciclo_new_activo = $numeracion_servicio['ciclo_reproductivo'];
 
             $reg_servicio = new Mregservicio();
             $reg_servicio->codigo_servicio = $cod_rsa;
@@ -777,6 +838,12 @@ switch ($action) {
             if ($reg_servicio->save()) {
                 // da el mensaje de guardado...
 
+                try {
+                    bovs_recalcular_numeracion_hembra($mfundos_id, $cod_animal_h);
+                } catch (Throwable $e) {
+                    error_log('[mservicios] recalcular numeración ' . $cod_animal_h . ': ' . $e->getMessage());
+                }
+
                 $data_search = Mregservicio::find_by_sql("SELECT max(id) as cod_servicio
                         FROM Mregservicios
                         WHERE status=1 and mfundos_id=" . $mfundos_id . ' ;');
@@ -792,24 +859,30 @@ switch ($action) {
 
                 if ($reg_serv_fundo->save()) {
 
-                    $respuesta = array('resultado' => 'ok', 'mensaje' => '<div class="alert alert-success alert-dismissable">
+                    $respuesta = array(
+                        'resultado' => 'ok',
+                        'mensaje' => '<div class="alert alert-success alert-dismissable">
                 <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
                 <h4>
                 <i class="icon fa fa-check"></i>
                 Alerta!
                 </h4>
                 Los datos han sido registrados exitosamente !.
-                </div>');
+                </div>'
+                    );
                 }
             } else {
-                $respuesta = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-danger alert-dismissable">
+                $respuesta = array(
+                    'resultado' => 'error',
+                    'mensaje' => '<div class="alert alert-danger alert-dismissable">
               <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
               <h4>
               <i class="icon fa fa-ban"></i>
               Alerta!
               </h4>
               Error al registrar los datos.
-              </div>');
+              </div>'
+                );
             }
         }
 
@@ -830,24 +903,30 @@ switch ($action) {
         /* Un servicio no puede quedarse sin tipo: de él depende el nacimiento. */
         if ((string) $tipo_servicio === '' || (int) $tipo_servicio <= 0) {
 
-            $respuesta = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-warning alert-dismissable">
+            $respuesta = array(
+                'resultado' => 'error',
+                'mensaje' => '<div class="alert alert-warning alert-dismissable">
         <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
         <h4>
         <i class="icon fa fa-warning"></i>
         Alerta!
         </h4>
         Seleccione el Tipo de Servicio (MONTAS, INSEMINACIÓN o TRANSFERENCIA).
-        </div>');
+        </div>'
+            );
         } else if ($fecha_servicio == '' && $usuario_id) {
 
-            $respuesta = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-warning alert-dismissable">
+            $respuesta = array(
+                'resultado' => 'error',
+                'mensaje' => '<div class="alert alert-warning alert-dismissable">
         <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
         <h4>
         <i class="icon fa fa-warning"></i>
         Alerta!
         </h4>
         Ingrese La fecha de Servicio.
-        </div>');
+        </div>'
+            );
         } else {
             //( A ) si se escribe un nombre se consulta si ya existe...
 
@@ -859,14 +938,17 @@ switch ($action) {
                 foreach ($consulta as $rs) {
 
                     if ($rs->estado_servicio == 2 || $rs->estatus_ciclo == 2) {
-                        $respuesta = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-warning alert-dismissable">
+                        $respuesta = array(
+                            'resultado' => 'error',
+                            'mensaje' => '<div class="alert alert-warning alert-dismissable">
                                         <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
                                         <h4>
                                         <i class="icon fa fa-warning"></i>
                                         Alerta!
                                         </h4>
                                         El Servicio no puede ser Modificado, esta en "Modo Solo Lectura". Consulte al Administrador del SIstema.
-                                        </div>');
+                                        </div>'
+                        );
                         echo json_encode($respuesta);
 
                         break;
@@ -893,23 +975,38 @@ switch ($action) {
                 if ($reg_servicio->save()) {
                     // da el mensaje de guardado...
 
-                    $respuesta = array('resultado' => 'ok', 'mensaje' => '<div class="alert alert-success alert-dismissable">
+                    try {
+                        bovs_recalcular_numeracion_hembra(
+                            (int) $_SESSION['mfundos_id'],
+                            (string) $reg_servicio->codigo_rgb_id_animal_hembra
+                        );
+                    } catch (Throwable $e) {
+                        error_log('[mservicios] recalcular numeración edit: ' . $e->getMessage());
+                    }
+
+                    $respuesta = array(
+                        'resultado' => 'ok',
+                        'mensaje' => '<div class="alert alert-success alert-dismissable">
                 <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
                 <h4>
                 <i class="icon fa fa-check"></i>
                 Alerta!
                 </h4>
                 Los datos han sido registrados exitosamente !.
-                </div>');
+                </div>'
+                    );
                 } else {
-                    $respuesta = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-danger alert-dismissable">
+                    $respuesta = array(
+                        'resultado' => 'error',
+                        'mensaje' => '<div class="alert alert-danger alert-dismissable">
               <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
               <h4>
               <i class="icon fa fa-ban"></i>
               Alerta!
               </h4>
               Error al registrar los datos.
-              </div>');
+              </div>'
+                    );
                 }
 
                 //echo json_encode( $respuesta );
@@ -929,7 +1026,9 @@ switch ($action) {
                     //echo 'MODAL PARA ACTIVAR REGISTRO GUARDADO';
                     exit();
 
-                    $respuesta = array('resultado' => 'alert', 'mensaje' => '<input type="hidden" id="id" value="' . $ide . '">
+                    $respuesta = array(
+                        'resultado' => 'alert',
+                        'mensaje' => '<input type="hidden" id="id" value="' . $ide . '">
               <div class="alert alert-danger alert-dismissable">
               <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
               <h4>
@@ -943,17 +1042,21 @@ switch ($action) {
                     <button type="button" id="no" class="btn btn-outline pull-left" data-dismiss="alert" onClick="no()">No</button>
                     <button type="button" id="silo" class="btn btn-outline pull-left" onClick="si()" >Si</button>
                   </div>
-              </div>');
+              </div>'
+                    );
                 } else {
 
-                    $respuesta = array('resultado' => 'alert', 'mensaje' => '<div class="alert alert-danger alert-dismissable">
+                    $respuesta = array(
+                        'resultado' => 'alert',
+                        'mensaje' => '<div class="alert alert-danger alert-dismissable">
               <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
               <h4>
               <i class="icon fa fa-ban"></i>
               Alerta!
               </h4>
               El Tipo [' . $cod_animal_h . '] ya se encuentra registrado.
-              </div>');
+              </div>'
+                    );
                 }
                 // echo json_encode( $respuesta );
             }
@@ -965,147 +1068,164 @@ switch ($action) {
     case 'edit_control':
 
         $fecha_servicio_date = strtotime($fecha_servicio);
-        $fecha_fup_date       = strtotime($fecha_fup);
+        $fecha_fup_date = strtotime($fecha_fup);
 
         if ($fecha_servicio_date < $fecha_fup_date) {
 
-            $respuesta = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-warning alert-dismissable">
+            $respuesta = array(
+                'resultado' => 'error',
+                'mensaje' => '<div class="alert alert-warning alert-dismissable">
         <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
         <h4>
         <i class="icon fa fa-warning"></i>
         Alerta!
         </h4>
         Error en Fechas. La fecha del Servicio  no Puede ser menor a la del último parto
-        </div>');
+        </div>'
+            );
         } else
-    if ($fecha_fp == '') {
+            if ($fecha_fp == '') {
 
-            $respuesta = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-warning alert-dismissable">
+                $respuesta = array(
+                    'resultado' => 'error',
+                    'mensaje' => '<div class="alert alert-warning alert-dismissable">
         <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
         <h4>
         <i class="icon fa fa-warning"></i>
         Alerta!
         </h4>
         Ingrese La fecha de Palpación.
-        </div>');
-        } else {
-            //( A ) si se escribe un nombre se consulta si ya existe...
+        </div>'
+                );
+            } else {
+                //( A ) si se escribe un nombre se consulta si ya existe...
 
-            $id_regservicio = intval($id_regservicio);
-            $consulta = Mregservicio::find('all', array('conditions' => array('id=?', $id_regservicio)));
+                $id_regservicio = intval($id_regservicio);
+                $consulta = Mregservicio::find('all', array('conditions' => array('id=?', $id_regservicio)));
 
-            if ($consulta != null) {
-
-
-                session_start();
-                $usuario_id = $_SESSION['idusuariox'];
-                $mfundos_id = isset($_SESSION['mfundos_id']) ? (int)$_SESSION['mfundos_id'] : 0;
-                $t_ganaderia = isset($_SESSION['tipo_ganaderia']) ? (int)$_SESSION['tipo_ganaderia'] : 0;
-                $hoy = date('d-m-Y');
-
-                /* Valores enteros normalizados: '*' (Seleccione) y '' se convierten en 0 */
-                $bovs_pario        = bovs_servicio_entero($pario);
-                $bovs_nro_terneros = bovs_servicio_entero($nro_terneros);
-                $bovs_dnp          = bovs_servicio_entero($dnp);
-                $bovs_estado_fisio = bovs_servicio_entero($estado_fisiologico);
-
-                if ($bovs_estado_fisio == 1) {
-                    if ($bovs_pario == 1) {
+                if ($consulta != null) {
 
 
-                        foreach ($consulta as $rs_ciclo) {
+                    session_start();
+                    $usuario_id = $_SESSION['idusuariox'];
+                    $mfundos_id = isset($_SESSION['mfundos_id']) ? (int) $_SESSION['mfundos_id'] : 0;
+                    $t_ganaderia = isset($_SESSION['tipo_ganaderia']) ? (int) $_SESSION['tipo_ganaderia'] : 0;
+                    $hoy = date('d-m-Y');
+
+                    /* Valores enteros normalizados: '*' (Seleccione) y '' se convierten en 0 */
+                    $bovs_pario = bovs_servicio_entero($pario);
+                    $bovs_nro_terneros = bovs_servicio_entero($nro_terneros);
+                    $bovs_dnp = bovs_servicio_entero($dnp);
+                    $bovs_estado_fisio = bovs_servicio_entero($estado_fisiologico);
+
+                    if ($bovs_estado_fisio == 1) {
+                        if ($bovs_pario == 1) {
 
 
-                            $cod_hembra = $rs_ciclo->codigo_rgb_id_animal_hembra;
+                            foreach ($consulta as $rs_ciclo) {
 
-                            $data_control_servicio = Mregservicio::find_by_sql("select  id as id_hembra
+
+                                $cod_hembra = $rs_ciclo->codigo_rgb_id_animal_hembra;
+
+                                $data_control_servicio = Mregservicio::find_by_sql("select  id as id_hembra
                                                                             from Mregservicios where codigo_rgb_id_animal_hembra='$cod_hembra'
                                                                             and estatus_ciclo=1  ;");
 
-                            foreach ($data_control_servicio as $rs_cerrar_ciclo) {
+                                foreach ($data_control_servicio as $rs_cerrar_ciclo) {
 
-                                $id_hembra = $rs_cerrar_ciclo->id_hembra;
+                                    $id_hembra = $rs_cerrar_ciclo->id_hembra;
 
-                                $reg_cerrar_servicio = Mregservicio::find($id_hembra);
-                                $reg_cerrar_servicio->estatus_ciclo = 2;
-                                $reg_cerrar_servicio->estado_servicio = 2;
-                                $reg_cerrar_servicio->user_modify = $usuario_id;
-                                $reg_cerrar_servicio->updated = $hoy;
-                                $reg_cerrar_servicio->save();
+                                    $reg_cerrar_servicio = Mregservicio::find($id_hembra);
+                                    $reg_cerrar_servicio->estatus_ciclo = 2;
+                                    $reg_cerrar_servicio->estado_servicio = 2;
+                                    $reg_cerrar_servicio->user_modify = $usuario_id;
+                                    $reg_cerrar_servicio->updated = $hoy;
+                                    $reg_cerrar_servicio->save();
+                                }
                             }
                         }
                     }
-                }
 
 
-                $reg_servicio = Mregservicio::find($id_regservicio);
+                    $reg_servicio = Mregservicio::find($id_regservicio);
 
-                // La fecha de secado NO viene del formulario: se calcula
-                // siempre en el servidor con la regla única (fecha de servicio
-                // + 120 días si el intervalo desde el último parto es menor a
-                // 6 meses; en caso contrario, parto + período de producción).
-                $fecha_secado = '';
-                if ($bovs_estado_fisio == 1 && trim((string)$fecha_fup) !== '') {
-                    $aptitud_hembra = (int)$reg_servicio->aptitud;
-                    $calculo_secado = bovs_calcular_secado_servicio(
-                        $reg_servicio->f_servicio,
-                        $fecha_fup,
-                        $aptitud_hembra,
-                        $mfundos_id,
-                        $t_ganaderia
-                    );
-                    $fecha_secado = $calculo_secado['fecha'] ? $calculo_secado['fecha']->format('d-m-Y') : '';
-                }
+                    // La fecha de secado NO viene del formulario: se calcula
+                    // siempre en el servidor con la regla única (fecha de servicio
+                    // + 120 días si el intervalo desde el último parto es menor a
+                    // 6 meses; en caso contrario, parto + período de producción).
+                    $fecha_secado = '';
+                    if ($bovs_estado_fisio == 1 && trim((string) $fecha_fup) !== '') {
+                        $aptitud_hembra = (int) $reg_servicio->aptitud;
+                        $calculo_secado = bovs_calcular_secado_servicio(
+                            $reg_servicio->f_servicio,
+                            $fecha_fup,
+                            $aptitud_hembra,
+                            $mfundos_id,
+                            $t_ganaderia
+                        );
+                        $fecha_secado = $calculo_secado['fecha'] ? $calculo_secado['fecha']->format('d-m-Y') : '';
+                    }
 
-                $reg_servicio->f_ultimo_parto = trim((string)$fecha_fup) !== '' ? $fecha_fup : null;
-                $reg_servicio->f_secado = ($fecha_secado !== '') ? $fecha_secado : null;
-                $reg_servicio->f_palpacion = trim((string)$fecha_fp) !== '' ? $fecha_fp : null;
-                /* Si el servicio se guardó sin fecha probable de palpación,
-                   el control la calcula con el período PSP y la deja grabada. */
-                if (trim((string)$fecha_fpp) !== '') {
-                    $reg_servicio->f_probable_palpacion = $fecha_fpp;
-                }
-                $reg_servicio->medofisiologicos_id = $bovs_estado_fisio;
-                $reg_servicio->f_probable_parto = trim((string)$fecha_fppt) !== '' ? $fecha_fppt : null;
-                $reg_servicio->parto = $bovs_pario;
-                $reg_servicio->fecha_parto = trim((string)$fecha_parto) !== '' ? $fecha_parto : null;
+                    $reg_servicio->f_ultimo_parto = trim((string) $fecha_fup) !== '' ? $fecha_fup : null;
+                    $reg_servicio->f_secado = ($fecha_secado !== '') ? $fecha_secado : null;
+                    $reg_servicio->f_palpacion = trim((string) $fecha_fp) !== '' ? $fecha_fp : null;
+                    /* Si el servicio se guardó sin fecha probable de palpación,
+                       el control la calcula con el período PSP y la deja grabada. */
+                    if (trim((string) $fecha_fpp) !== '') {
+                        $reg_servicio->f_probable_palpacion = $fecha_fpp;
+                    }
+                    $reg_servicio->medofisiologicos_id = $bovs_estado_fisio;
+                    $reg_servicio->f_probable_parto = trim((string) $fecha_fppt) !== '' ? $fecha_fppt : null;
+                    $reg_servicio->parto = $bovs_pario;
+                    $reg_servicio->fecha_parto = trim((string) $fecha_parto) !== '' ? $fecha_parto : null;
 
-                $reg_servicio->nro_terneros = $bovs_nro_terneros;
-                $reg_servicio->dnp = $bovs_dnp;
-                $reg_servicio->observaciones = $observaciones;
-                $reg_servicio->user_modify = $usuario_id;
-                $reg_servicio->updated = $hoy;
+                    $reg_servicio->nro_terneros = $bovs_nro_terneros;
+                    $reg_servicio->dnp = $bovs_dnp;
+                    $reg_servicio->observaciones = $observaciones;
+                    $reg_servicio->user_modify = $usuario_id;
+                    $reg_servicio->updated = $hoy;
 
-                ////////////////7 VALIDANDO LAS ACCIONES PARA CONTROLAR EL CICLO DEL SERVICIO /////////////////////////////
+                    ////////////////7 VALIDANDO LAS ACCIONES PARA CONTROLAR EL CICLO DEL SERVICIO /////////////////////////////
 
-                if ($bovs_estado_fisio == 4 || $bovs_estado_fisio == 5) {
-                    $reg_servicio->estado_servicio = 2;
-                }
-                /////////////////////////////////////////////////////////////////////////////////////////////////////////////
+                    if ($bovs_estado_fisio == 4 || $bovs_estado_fisio == 5) {
+                        $reg_servicio->estado_servicio = 2;
+                    }
+                    /////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-                if ($reg_servicio->save()) {
-                    // da el mensaje de guardado...
+                    if ($reg_servicio->save()) {
+                        // da el mensaje de guardado...
 
-                    $respuesta = array('resultado' => 'ok', 'mensaje' => '<div class="alert alert-success alert-dismissable">
-                <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
-                <h4>
-                <i class="icon fa fa-check"></i>
-                Alerta!
-                </h4>
-                Los datos han sido registrados exitosamente !.
-                </div>');
-                } else {
-                    $respuesta = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-danger alert-dismissable">
+                        try {
+                            bovs_recalcular_numeracion_hembra(
+                                $mfundos_id,
+                                (string) $reg_servicio->codigo_rgb_id_animal_hembra
+                            );
+                        } catch (Throwable $e) {
+                            error_log('[mservicios] recalcular numeración control: ' . $e->getMessage());
+                        }
+
+                        $respuesta = array(
+                            'resultado' => 'ok',
+                            'mensaje' => bovs_servicio_alerta(
+                                'ok',
+                                'Los datos han sido registrados exitosamente !.'
+                            )
+                        );
+                    } else {
+                        $respuesta = array(
+                            'resultado' => 'error',
+                            'mensaje' => '<div class="alert alert-danger alert-dismissable">
               <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
               <h4>
               <i class="icon fa fa-ban"></i>
               Alerta!
               </h4>
               Error al registrar los datos.
-              </div>');
+              </div>'
+                        );
+                    }
                 }
             }
-        }
         echo json_encode($respuesta);
 
         break;
@@ -1122,14 +1242,17 @@ switch ($action) {
 
         if ($nro_arete_codigo == '') {
 
-            $resp = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-warning alert-dismissable">
+            $resp = array(
+                'resultado' => 'error',
+                'mensaje' => '<div class="alert alert-warning alert-dismissable">
               <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
               <h4>
               <i class="icon fa fa-warning"></i>
               Alerta!
               </h4>
               Debe Ingresar el Código o Numero de Arete del MACHO.
-              </div>');
+              </div>'
+            );
         } else {
 
             session_start();
@@ -1152,7 +1275,7 @@ switch ($action) {
                 $cadena = "and codigo_rgb_id_animal='$cod_rgb_animal' ";
 
                 $criterio = 'Código';
-            } else   if ($buscar == 2) {
+            } else if ($buscar == 2) {
 
                 $nro_arete = $nro_arete_codigo;
 
@@ -1165,10 +1288,10 @@ switch ($action) {
             if ($tipo_s == 2) {
                 $cad_estatus = 'and ' . bovs_estatus_animal_donante_sql(2);
                 $nombre_servicio = "INSEMINACION ARTIFICIAL";
-            } else  if ($tipo_s == 1) {
+            } else if ($tipo_s == 1) {
                 $cad_estatus = 'and estatus_animal=1';
                 $nombre_servicio = "MONTA";
-            } else  if ($tipo_s == 3) {
+            } else if ($tipo_s == 3) {
                 $cad_estatus = 'and ' . bovs_estatus_animal_donante_sql(2);
                 $nombre_servicio = "TRANSFERENCIA DE EMBRIONES";
             }
@@ -1189,39 +1312,48 @@ switch ($action) {
                            un código escrito a mano. */
                         $error_edad = bovs_error_edad_macho($rs->cod_animal_m, $mfundos_id, intval($_SESSION['tipo_ganaderia']));
                         if ($error_edad !== '') {
-                            $resp = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-danger alert-dismissable">
+                            $resp = array(
+                                'resultado' => 'error',
+                                'mensaje' => '<div class="alert alert-danger alert-dismissable">
                 <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
                 <h4>
                 <i class="icon fa fa-ban"></i>
                 Alerta!
                 </h4>
                 ' . $error_edad . '
-                </div>');
+                </div>'
+                            );
                             break;
                         }
 
                         $nombre = $rs->cod_animal_m . '*' . $rs->nombre_m;
                         $resp = $nombre;
                     } else {
-                        $resp = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-danger alert-dismissable">
+                        $resp = array(
+                            'resultado' => 'error',
+                            'mensaje' => '<div class="alert alert-danger alert-dismissable">
                 <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
                 <h4>
                 <i class="icon fa fa-ban"></i>
                 Alerta!
                 </h4>
                 El Código del Animal NO EXISTE para un Macho Reproductor !.
-                </div>');
+                </div>'
+                        );
                     }
                 }
             } else {
-                $resp = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-danger alert-dismissable">
+                $resp = array(
+                    'resultado' => 'error',
+                    'mensaje' => '<div class="alert alert-danger alert-dismissable">
                 <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
                 <h4>
                 <i class="icon fa fa-ban"></i>
                 Alerta!
                 </h4>
                 No existe el MACHO con el ' . $criterio . ' [' . $cod_rgb_animal . '] para el tipo de Servicio [' . $nombre_servicio . ']!!.
-                </div>');
+                </div>'
+                );
             }
         }
         echo json_encode($resp);
@@ -1239,14 +1371,17 @@ switch ($action) {
 
         if ($nro_arete_codigo == '') {
 
-            $resp = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-warning alert-dismissable">
+            $resp = array(
+                'resultado' => 'error',
+                'mensaje' => '<div class="alert alert-warning alert-dismissable">
               <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
               <h4>
               <i class="icon fa fa-warning"></i>
               Alerta!
               </h4>
               Debe Ingresar el Código o Numero de Arete de la HEMBRA.
-              </div>');
+              </div>'
+            );
         } else {
             session_start();
             $mfundos_id = $_SESSION['mfundos_id'];
@@ -1270,7 +1405,7 @@ switch ($action) {
                 $cadena_3 = "and b.codigo_rgb_id_animal_hembra='$cod_rgb_animal' ";
 
                 $criterio = 'Código';
-            } else   if ($buscar == 2) {
+            } else if ($buscar == 2) {
 
                 $nro_arete = $nro_arete_codigo;
 
@@ -1302,14 +1437,17 @@ switch ($action) {
                     );
 
                     if ($error_edad_hembra !== '') {
-                        $resp = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-danger alert-dismissable">
+                        $resp = array(
+                            'resultado' => 'error',
+                            'mensaje' => '<div class="alert alert-danger alert-dismissable">
                   <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
                   <h4>
                   <i class="icon fa fa-ban"></i>
                   Alerta!
                   </h4>
                  ' . $error_edad_hembra . '
-                  </div>');
+                  </div>'
+                        );
                         echo json_encode($resp);
 
                         break;
@@ -1321,69 +1459,60 @@ switch ($action) {
                             $validar_servicio = true;
                             $nombre_animal = $rs_animal->cod_animal_h . '*' . $rs_animal->nombre_h;
 
-
                             if ($validar_servicio) {
 
                                 $data_control_servicio = Vcontrolservicio::find_by_sql("select  id, medofisiologicos_id,ciclo_reproductivo,estatus_ciclo,estado_servicio,nro_servicio
                                                                          from Vcontrolservicios where mfundos_id=" . $mfundos_id . "  and estatus_ciclo=1  $cadena_2   ;");
 
-
                                 if ($data_control_servicio != null) {
 
                                     foreach ($data_control_servicio as $rs_control_servicio) {
-
                                         $medofisiologicos_id = $rs_control_servicio->medofisiologicos_id;
-
-                                        $ciclo_reproductivo = $rs_control_servicio->ciclo_reproductivo;
-
-                                        $estado_servicio = $rs_control_servicio->estado_servicio;
-
-                                        $nro_servicio = $rs_control_servicio->nro_servicio;
                                     }
 
-                                    if ($medofisiologicos_id == 4 || $medofisiologicos_id == 5) {
-
-                                        $nro_servicio = $nro_servicio + 1;
-
-                                        $nombre_animal =  $nombre_animal . '*' . $nro_servicio;
-                                        $resp = $nombre_animal;
-                                        echo json_encode($resp);
-
-                                        break;
-                                    } else {
-                                        $resp = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-danger alert-dismissable">
+                                    if ($medofisiologicos_id != 4 && $medofisiologicos_id != 5) {
+                                        $resp = array(
+                                            'resultado' => 'error',
+                                            'mensaje' => '<div class="alert alert-danger alert-dismissable">
                                         <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
                                         <h4>
                                         <i class="icon fa fa-ban"></i>
                                         Alerta!
                                         </h4>
                                         El Animal Ya se encuentra en SERVICIO. Debe Dirigirse al Módulo de CONTROL.
-                                        </div>');
+                                        </div>'
+                                        );
                                         echo json_encode($resp);
 
                                         break;
                                     }
-                                } else {
-
-
-                                    $nro_servicio = 1;
-                                    $calcular_nro_servicio = false;
-                                    $nombre_animal =  $nombre_animal . '*' . $nro_servicio;
-
-                                    echo json_encode($nombre_animal);
-
-                                    break;
                                 }
+
+                                /* Ciclo y número calculados desde TODO el historial. */
+                                $siguiente = bovs_servicio_siguiente_numeracion(
+                                    $mfundos_id,
+                                    $rs_animal->cod_animal_h
+                                );
+                                $nombre_animal = $nombre_animal . '*'
+                                    . $siguiente['nro_servicio'] . '*'
+                                    . $siguiente['ciclo_reproductivo'];
+
+                                echo json_encode($nombre_animal);
+
+                                break;
                             }
                         } else {
-                            $resp = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-danger alert-dismissable">
+                            $resp = array(
+                                'resultado' => 'error',
+                                'mensaje' => '<div class="alert alert-danger alert-dismissable">
                                         <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
                                         <h4>
                                         <i class="icon fa fa-ban"></i>
                                         Alerta!
                                         </h4>
                                         El Código del Animal NO SE ENCUENTRA ACTIVO!!.
-                                        </div>');
+                                        </div>'
+                            );
                             echo json_encode($resp);
 
                             break;
@@ -1391,14 +1520,17 @@ switch ($action) {
                     }
                 }
             } else {
-                $resp = array('resultado' => 'error', 'mensaje' => '<div class="alert alert-danger alert-dismissable">
+                $resp = array(
+                    'resultado' => 'error',
+                    'mensaje' => '<div class="alert alert-danger alert-dismissable">
                   <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
                   <h4>
                   <i class="icon fa fa-ban"></i>
                   Alerta!
                   </h4>
                   No existe una HEMBRA con el codigo [' . $cod_rgb_animal . '] !!.
-                  </div>');
+                  </div>'
+                );
                 echo json_encode($resp);
 
                 break;
@@ -1406,11 +1538,11 @@ switch ($action) {
         }
 
 
-        // echo json_encode($resp);
+    // echo json_encode($resp);
 
-        // break;
+    // break;
 
-        #*******************************************************************************
+    #*******************************************************************************
     case 'search':
         session_start();
         $mfundos_id = $_SESSION['mfundos_id'];
@@ -1418,7 +1550,8 @@ switch ($action) {
         if ($id_regservicio != null) {
 
             @$data = Vregservicio::find_by_sql("select id,codigo_servicio,codigo_rgb_id_animal_hembra,nombre_h,
-                                                    codigo_rgb_id_animal_macho,nombre_m,f_servicio,mservicios_id,aptitud,raza,nro_servicio,f_probable_palpacion,
+                                                    codigo_rgb_id_animal_macho,nombre_m,f_servicio,mservicios_id,aptitud,raza,nro_servicio,
+                                                    ciclo_reproductivo,f_probable_palpacion,
                                                     observaciones,estatus_ciclo,estado_servicio,medofisiologicos_id
         from Vregservicios 
         where id=" . $id_regservicio . " and mfundos_id=" . $mfundos_id . " ;");
@@ -1430,13 +1563,13 @@ switch ($action) {
 
                     if ($rs->f_probable_palpacion != null) {
 
-                        $fecha_fpp = (string)$rs->f_probable_palpacion->format('d-m-Y');
+                        $fecha_fpp = (string) $rs->f_probable_palpacion->format('d-m-Y');
                     } else {
                         $fecha_fpp = '';
                     }
                     if ($rs->f_servicio != null) {
 
-                        $f_servicio = (string)$rs->f_servicio->format('d-m-Y');
+                        $f_servicio = (string) $rs->f_servicio->format('d-m-Y');
                     } else {
                         $f_servicio = '';
                     }
@@ -1469,6 +1602,17 @@ switch ($action) {
                     }
 
 
+                    $numeracion = bovs_servicios_numeracion_hembra(
+                        $mfundos_id,
+                        $rs->codigo_rgb_id_animal_hembra
+                    );
+                    $numeracion_fila = isset($numeracion[(int) $rs->id])
+                        ? $numeracion[(int) $rs->id]
+                        : array(
+                            'ciclo_reproductivo' => (int) $rs->ciclo_reproductivo,
+                            'nro_servicio' => (int) $rs->nro_servicio,
+                        );
+
                     $resp = array(
                         'id_regservicio' => $rs->id,
                         'codigo_servicio' => $rs->codigo_servicio,
@@ -1481,7 +1625,8 @@ switch ($action) {
                         'tipo_servicio' => $rs->mservicios_id,
                         'aptitud_animal' => $rs->aptitud,
                         'raza_animal' => $rs->raza,
-                        'nro_servicio' => $rs->nro_servicio,
+                        'nro_servicio' => $numeracion_fila['nro_servicio'],
+                        'ciclo_reproductivo' => $numeracion_fila['ciclo_reproductivo'],
                         'observaciones' => $rs->observaciones,
                         'activa_edit' => $activar_edit_nro_servicio,
                         'bloquear' => $bloquear
@@ -1520,7 +1665,7 @@ switch ($action) {
             $cadena = "and codigo_rgb_id_animal_hembra='$cod_rgb_animal' ";
 
             $criterio = 'Código';
-        } else   if ($buscar == 2) {
+        } else if ($buscar == 2) {
 
             $nro_arete = $nro_arete_codigo;
 
@@ -1553,7 +1698,7 @@ switch ($action) {
     case 'search_control':
         session_start();
         $mfundos_id = $_SESSION['mfundos_id'];
-        $t_ganaderia = isset($_SESSION['tipo_ganaderia']) ? (int)$_SESSION['tipo_ganaderia'] : 0;
+        $t_ganaderia = isset($_SESSION['tipo_ganaderia']) ? (int) $_SESSION['tipo_ganaderia'] : 0;
         $hoy = date('d-m-Y');
 
         if ($id_regservicio != null) {
@@ -1564,7 +1709,7 @@ switch ($action) {
                                          f_servicio,f_probable_palpacion,fecha_parto,f_palpacion,medofisiologicos_id,aptitud_hembra,
                                          codigo_servicio,nombre_h,codigo_rgb_id_animal_macho,aptitud_h,nombre_m,parto,
                                          nro_terneros,observaciones,f_probable_parto
-                                    from Vregservicios where id=' . $id_regservicio .' ;');
+                                    from Vregservicios where id=' . $id_regservicio . ' ;');
 
 
 
@@ -1593,7 +1738,7 @@ switch ($action) {
                     $f_ultimo_parto = '';
                     if ($rs->f_ultimo_parto != null) {
 
-                        $f_ultimo_parto = (string)$rs->f_ultimo_parto->format('d-m-Y');
+                        $f_ultimo_parto = (string) $rs->f_ultimo_parto->format('d-m-Y');
                     } else {
 
                         $cod_hembra = $rs->codigo_rgb_id_animal_hembra;
@@ -1636,14 +1781,14 @@ switch ($action) {
                     ///////
                     if ($rs->f_servicio != null) {
 
-                        $f_servicio = (string)$rs->f_servicio->format('d-m-Y');
+                        $f_servicio = (string) $rs->f_servicio->format('d-m-Y');
                     } else {
                         $f_servicio = '';
                     }
                     ///////
                     if ($rs->f_probable_palpacion != null) {
 
-                        $fecha_fpp = (string)$rs->f_probable_palpacion->format('d-m-Y');
+                        $fecha_fpp = (string) $rs->f_probable_palpacion->format('d-m-Y');
                     } else {
                         $fecha_fpp = '';
                     }
@@ -1651,21 +1796,21 @@ switch ($action) {
                     ///////
                     if ($rs->f_probable_parto != null) {
 
-                        $fecha_fppt = (string)$rs->f_probable_parto->format('d-m-Y');
+                        $fecha_fppt = (string) $rs->f_probable_parto->format('d-m-Y');
                     } else {
                         $fecha_fppt = '';
                     }
                     ///////
                     if ($rs->fecha_parto != null) {
 
-                        $fecha_parto = (string)$rs->fecha_parto->format('d-m-Y');
+                        $fecha_parto = (string) $rs->fecha_parto->format('d-m-Y');
                     } else {
                         $fecha_parto = '';
                     }
                     ///////
                     if ($rs->f_palpacion != null) {
 
-                        $fecha_fp = (string)$rs->f_palpacion->format('d-m-Y');
+                        $fecha_fp = (string) $rs->f_palpacion->format('d-m-Y');
                     } else {
                         $fecha_fp = '';
                     }
@@ -1675,7 +1820,7 @@ switch ($action) {
 
                     if ($fecha_fppt >= $hoy && $rs->medofisiologicos_id == 1) {
                         $control = true;
-                    } else  if ($tiempo >= 9 && $rs->medofisiologicos_id == 1) {
+                    } else if ($tiempo >= 9 && $rs->medofisiologicos_id == 1) {
                         $control = true;
                     }
 
@@ -1689,10 +1834,10 @@ switch ($action) {
                     $secado_guardado = '';
                     $data_secado = Mregservicio::find_by_sql(
                         "SELECT f_secado FROM mregservicios WHERE id = ?",
-                        array((int)$rs->id)
+                        array((int) $rs->id)
                     );
                     if ($data_secado && isset($data_secado[0]->f_secado) && $data_secado[0]->f_secado != null) {
-                        $secado_guardado = (string)$data_secado[0]->f_secado->format('d-m-Y');
+                        $secado_guardado = (string) $data_secado[0]->f_secado->format('d-m-Y');
                     }
 
                     $calculo_secado = bovs_calcular_secado_servicio(
@@ -1716,7 +1861,7 @@ switch ($action) {
                         'fecha_servicio' => $f_servicio,
                         'fecha_fup' => $f_ultimo_parto,
                         'fecha_fpp' => $fecha_fpp,
-                        'fecha_fp' =>  $fecha_fp,
+                        'fecha_fp' => $fecha_fp,
                         'pario' => $rs->parto,
                         'fecha_parto' => $fecha_parto,
                         'nro_terneros' => $rs->nro_terneros,
@@ -1776,7 +1921,7 @@ switch ($action) {
                     Registro Eliminado exitosamente...
                   </div>';
                     } else {
-                        echo  '<div class="alert alert-danger alert-dismissable">
+                        echo '<div class="alert alert-danger alert-dismissable">
                   <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
                   <h4>
                   <i class="icon fa fa-ban"></i>
@@ -1787,7 +1932,7 @@ switch ($action) {
                     }
                 } else {
 
-                    echo  '<div class="alert alert-warning alert-dismissable">
+                    echo '<div class="alert alert-warning alert-dismissable">
                   <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
                   <h4>
                   <i class="icon fa fa-warning"></i>
@@ -1798,7 +1943,7 @@ switch ($action) {
                 }
             } else {
 
-                echo  '<div class="alert alert-warning alert-dismissable">
+                echo '<div class="alert alert-warning alert-dismissable">
               <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
               <h4>
               <i class="icon fa fa-warning"></i>
@@ -1815,8 +1960,8 @@ switch ($action) {
 
         $f_servicio = ($_POST['fecha_servicio']);
         $f_ultimo_parto = ($_POST['fecha_fup']);
-        $fecha_servicio_date  = strtotime($f_servicio);
-        $fecha_fup_date       = strtotime($f_ultimo_parto);
+        $fecha_servicio_date = strtotime($f_servicio);
+        $fecha_fup_date = strtotime($f_ultimo_parto);
 
         if (($fecha_servicio_date != '') && ($fecha_fup_date != '')) {
 
@@ -1851,8 +1996,8 @@ switch ($action) {
         @$aptitud_hembra = ($_POST['aptitud_h']);
 
         session_start();
-        $mfundos_id = isset($_SESSION['mfundos_id']) ? (int)$_SESSION['mfundos_id'] : 0;
-        $t_ganaderia = isset($_SESSION['tipo_ganaderia']) ? (int)$_SESSION['tipo_ganaderia'] : 0;
+        $mfundos_id = isset($_SESSION['mfundos_id']) ? (int) $_SESSION['mfundos_id'] : 0;
+        $t_ganaderia = isset($_SESSION['tipo_ganaderia']) ? (int) $_SESSION['tipo_ganaderia'] : 0;
 
         // Misma regla única que el resto del sistema (lib/fecha_secado_helper.php).
         $calculo_secado = bovs_calcular_secado_servicio(
@@ -1873,7 +2018,7 @@ switch ($action) {
 
         break;
 
-        /// Nuevas Busquedas
+    /// Nuevas Busquedas
 
 }
 //end switch
@@ -1886,7 +2031,7 @@ function tiempo_t($fecha_nac)
     $dias = abs($dias);
     $dias = floor($dias);
     $meses = ($dias / 30);
-    $meses = (int)$meses;
+    $meses = (int) $meses;
 
     return $meses;
 }
@@ -1899,7 +2044,7 @@ function tiempo_t2($f_servicio, $fecha_fppt)
     $dias = abs($dias);
     $dias = floor($dias);
     $meses = ($dias / 30);
-    $meses = (int)$meses;
+    $meses = (int) $meses;
 
     return $meses;
 }
