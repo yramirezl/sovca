@@ -707,7 +707,7 @@ if ($mostrar_resumen_suscripciones && !empty($_SESSION['supervisor_mode'])) {
        del análisis caía encima del título y lo tapaba. En pantallas angostas
        el período baja a su propia línea, debajo del título. */
     @media (max-width: 767px) {
-        .box-header-analisis > .box-tools {
+        .box-header-analisis>.box-tools {
             position: static;
             float: none !important;
             display: block;
