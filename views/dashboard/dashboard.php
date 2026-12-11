@@ -407,7 +407,7 @@ if ($mostrar_resumen_suscripciones && !empty($_SESSION['supervisor_mode'])) {
 <div class="row" id="section_analisis_productivo">
     <div class="col-md-12">
         <div class="box box-warning">
-            <div class="box-header with-border">
+            <div class="box-header with-border box-header-analisis">
                 <h3 class="box-title"><i class="fa fa-exclamation-triangle" style="color:#F39C12;"></i> Señales
                     productivas</h3>
                 <div class="box-tools pull-right">
@@ -701,6 +701,19 @@ if ($mostrar_resumen_suscripciones && !empty($_SESSION['supervisor_mode'])) {
     .chart-note i {
         color: #22B34E;
         margin-right: 4px;
+    }
+
+    /* AdminLTE posiciona .box-tools en absoluto: en el teléfono el período
+       del análisis caía encima del título y lo tapaba. En pantallas angostas
+       el período baja a su propia línea, debajo del título. */
+    @media (max-width: 767px) {
+        .box-header-analisis > .box-tools {
+            position: static;
+            float: none !important;
+            display: block;
+            margin-top: 4px;
+            text-align: left;
+        }
     }
 
     .datepicker {
