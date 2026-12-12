@@ -872,9 +872,22 @@ switch ( $action ) {
                 $resp .= '<option value="' . $rs->id . '">' . $rs->nombre . '</option>';
             }
         } else {
-            /* La categoría elegida es la última de la cadena (p. ej. OVEJA):
-               no hay a qué pasar, y eso es correcto. */
-            $resp .= '<option value="">Es la última categoría del animal</option>';
+            /* La categoría de ingreso es la ÚLTIMA de la cadena (p. ej. OVEJA):
+               no existe una superior, así que la futura es ella misma (la
+               regla es "mayor o igual"). Antes se devolvía una opción con
+               valor vacío y, como Categoría Futura es obligatoria, la ficha
+               no se podía guardar. Va seleccionada para que el campo no
+               quede en blanco. */
+            $ultima = Mcategoria::find_by_sql( "
+                SELECT c.id, c.nombre
+                  FROM mcategorias c
+                 WHERE c.status = 1
+                   AND c.id = " . $categoria_ingreso . "
+                 LIMIT 1;" );
+
+            if ( $ultima != null && count( $ultima ) > 0 ) {
+                $resp .= '<option value="' . $ultima[0]->id . '" selected="selected">' . $ultima[0]->nombre . '</option>';
+            }
         }
     }
 
