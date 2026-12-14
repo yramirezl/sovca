@@ -187,6 +187,7 @@ switch ( $action ) {
 
             session_start();
             $usuario_id = $_SESSION[ 'idusuariox' ];
+            $rol = (int) $_SESSION[ 'rolx' ];
             $hoy = date( 'd-m-Y' );
 
             //// validaciones
@@ -208,7 +209,6 @@ switch ( $action ) {
                     $raza = Mraza::find( $id_raza );
                     $raza->mtipoganaderias_id = $tipo_ganaderia;
 
-
                 } else {
                     $raza = new Mraza();
                     $raza->mtipoganaderias_id = $tipo_ganaderia;
@@ -216,9 +216,9 @@ switch ( $action ) {
 
                 }
             } else {
-                $sesion_mfundos_id = 0;
+                /* Conservar el ámbito de la raza: una raza de fundo (Cruce)
+                   no debe pasar a global (PURA) al editarla en modo soporte. */
                 $raza = Mraza::find( $id_raza );
-                $raza->mfundos_id = $sesion_mfundos_id;
 
             }
 
@@ -363,29 +363,53 @@ switch ( $action ) {
 
     #*******************************************************************************
     case 'search':
-        
+
     @session_start();
     @$id_sesion = $_SESSION[ 'idsessionx' ];
     @$mfundos_id = $_SESSION[ 'mfundos_id' ];
-        @$t_ganaderia = $_SESSION[ 'tipo_ganaderia' ];
-    if ( $id_raza != null ) {
+    @$t_ganaderia = $_SESSION[ 'tipo_ganaderia' ];
 
-        @$data = Mraza::find( 'all', array( 'conditions' => array( 'id=? and mfundos_id=? and mtipoganaderias_id=?', $id_raza,$mfundos_id,$t_ganaderia ) ) );
+    if ( !empty( $id_sesion ) && $id_raza != null ) {
+
+        $data = Mraza::find( 'all', array( 'conditions' => array( 'id=?', $id_raza ) ) );
+        $resp = null;
 
         if ( $data != null ) {
 
+            $fundo_cat = bovs_catalogo_fundo_id();
+            $tipo_cat  = bovs_catalogo_tipo_ganaderia();
+
             foreach ( $data as $rs ) {
+
+                $fundo_raza = (int) $rs->mfundos_id;
+                $tipo_raza  = (int) $rs->mtipoganaderias_id;
+
+                /* Solo razas del ámbito activo: globales (mfundos_id = 0) y,
+                   con fundo activo, las propias de ese fundo. */
+                $mismo_fundo = ( $fundo_cat > 0 )
+                    ? ( $fundo_raza === 0 || $fundo_raza === $fundo_cat )
+                    : ( $fundo_raza === 0 );
+
+                if ( !$mismo_fundo ) {
+                    continue;
+                }
+                if ( $tipo_cat > 0 && $tipo_raza !== $tipo_cat ) {
+                    continue;
+                }
 
                 $resp = array(
                     'id'=>$rs->id,
                     'pais'=>$rs->id_m_paises,
                     'nombre'=>$rs->nombre
                 );
+                break;
             }
 
-            echo json_encode( $resp );
         }
 
+        if ( $resp !== null ) {
+            echo json_encode( $resp );
+        }
     }
     break;
 

@@ -1,5 +1,6 @@
 <?php
 require_once '../models/Mraza.php';
+require_once '../lib/catalogo_fundo_helper.php';
 
 @session_start();
 @$id_sesion = $_SESSION['idsessionx'];
@@ -8,37 +9,43 @@ require_once '../models/Mraza.php';
 @$t_ganaderia = $_SESSION['tipo_ganaderia'];
 
 
-$mfundos_id=intval($mfundos_id);
+$result = array();
 
-if (($mfundos_id!='')&&($mfundos_id!=' ')){
-if(!empty($id_sesion) && (($rol==1)||($rol==4))){//privilegios del programador y Supervisor
+if (!empty($id_sesion)) {
+    /* Misma regla que los selectores de catálogo (lib/catalogo_fundo_helper.php):
+       con un fundo activo (productor o administrador en modo soporte) se listan
+       las razas del fundo + las globales; sin fundo activo, solo las globales.
+       PURA = cargada por el administrador (mfundos_id = 0);
+       Cruce = propia de un fundo (mfundos_id > 0). */
+    $fundo_cat = bovs_catalogo_fundo_id();
+    $tipo_cat  = bovs_catalogo_tipo_ganaderia();
 
-		$data = Mraza::find_by_sql("select id,nombre,status,mfundos_id  from mrazas where mfundos_id=0 and status>0 order by mfundos_id,nombre desc;");
+    $sql = "select id,nombre,status,mfundos_id from mrazas where status>0";
 
+    if ($tipo_cat > 0) {
+        $sql .= " and mtipoganaderias_id = " . $tipo_cat;
+    }
 
-	}else if(!empty($id_sesion)&& ($rol==2) ||($rol==3)){
-		$data = Mraza::find_by_sql("select id,nombre,status,mfundos_id from mrazas where mtipoganaderias_id=".$t_ganaderia." and (mfundos_id=".$mfundos_id." or mfundos_id=0) and status>0 order by mfundos_id,nombre desc;");
+    if ($fundo_cat > 0) {
+        $sql .= " and (mfundos_id = " . $fundo_cat . " or mfundos_id = 0)";
+    } else {
+        $sql .= " and mfundos_id = 0";
+    }
 
-	}
+    $sql .= " order by mfundos_id, nombre desc;";
 
+    $data = Mraza::find_by_sql($sql);
 
-	$result = array();
-	$items = 0;
-	foreach ($data as &$rs) {
-if ($rs->mfundos_id==0){
-	$valor='PURA';
-}else{
-	$valor='Cruce';
+    if (!empty($data)) {
+        foreach ($data as $rs) {
+            $valor = ((int) $rs->mfundos_id === 0) ? 'PURA' : 'Cruce';
+            $result[] = array(
+                "id"=>$rs->id,
+                "nombre"=>$rs->nombre,
+                "condicion"=>$valor
+            );
+        }
+    }
 }
 
-
-		array_push($result,array(   "id"=>$rs->id,
-		                            "nombre"=>$rs->nombre,
-									"condicion"=>$valor									
-
-		                         ));
-		$items++;
-	}
-}
-
-	print_r(json_encode($result));
+echo json_encode($result);
