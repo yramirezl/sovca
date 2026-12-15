@@ -3251,16 +3251,40 @@ function resolver_correlativo(array $datos, array $config, array $usuario, $cone
     $esProvisional = $valorActual && strpos($valorActual, '-PEND-') !== false;
     $debeGenerar = !$correlativo['solo_si_provisional'] || $esProvisional;
 
-    if (!$debeGenerar) {
-        return [$datos, null];
-    }
-
     $funcionesPermitidas = ['reservar_rango_animal', 'reservar_rango_servicio', 'reservar_rango_ternero'];
     if (!in_array($correlativo['funcion_sql'], $funcionesPermitidas, true)) {
         throw new \RuntimeException('Función de correlativo no reconocida: ' . $correlativo['funcion_sql']);
     }
 
     $conexion = $conexion ?? Musuario::connection();
+    $tabla = (string) ($config['tabla'] ?? '');
+
+    $codigoAnterior = $esProvisional ? $valorActual : null;
+
+    if (!$debeGenerar) {
+        /* Código DEFINITIVO entregado por el dispositivo (rango
+           reservado): se respeta tal cual salvo que ya exista en la
+           tabla. Si existe —por ejemplo, una reserva hecha con el
+           contador atrasado que colisionó con un alta de la web— se
+           genera un código libre y se devuelve `codigo_anterior` para
+           que la PWA remapee sus registros. Antes se insertaba el
+           duplicado en silencio y rompía `vregservicios` (caso fundo 9,
+           SOVCA-09-074, diciembre 2026). */
+        $ocupado = false;
+        if ($tabla !== '' && $valorActual !== null && $valorActual !== '') {
+            $existe = $conexion->query(
+                "SELECT 1 FROM {$tabla} WHERE {$campo} = ? LIMIT 1",
+                [$valorActual]
+            )->fetch();
+            $ocupado = (bool) $existe;
+        }
+
+        if (!$ocupado) {
+            return [$datos, null];
+        }
+
+        $codigoAnterior = $valorActual;
+    }
 
     // El contador del fundo (manimalxfundos_contador, mnacimientoxfundos_
     // contador, mserviciosxfundos_contador) puede quedar POR DETRÁS de los
@@ -3274,7 +3298,44 @@ function resolver_correlativo(array $datos, array $config, array $usuario, $cone
     // resolverlo desde el equipo (2026-11-01: contador 15 con MA-02-016 ya
     // guardado). En servicios el choque es silencioso. Se pide el siguiente
     // número hasta encontrar uno libre.
-    $tabla = (string) ($config['tabla'] ?? '');
+    //
+    // Antes de reservar, el contador se alinea con el mayor número real
+    // del fundo para no depender de que las migraciones de contadores se
+    // hayan ejecutado (y para que 25 intentos no se agoten recorriendo
+    // códigos ocupados).
+    $contadorPorFuncion = [
+        'reservar_rango_animal' => 'manimalxfundos_contador',
+        'reservar_rango_servicio' => 'mserviciosxfundos_contador',
+        'reservar_rango_ternero' => 'mnacimientoxfundos_contador',
+    ];
+    $tablaContador = $contadorPorFuncion[$correlativo['funcion_sql']] ?? '';
+    if ($tablaContador !== '' && $tabla !== '') {
+        $prefijoCodigo = $correlativo['prefijo'] . '-0' . $usuario['fundo_id'] . '-0';
+        $filaMax = $conexion->query(
+            "SELECT COALESCE(MAX((SUBSTRING({$campo} FROM '([0-9]+)$'))::int), 0) AS maximo
+               FROM {$tabla}
+              WHERE mfundos_id = ?
+                AND {$campo} LIKE ?",
+            [$usuario['fundo_id'], $prefijoCodigo . '%']
+        )->fetch();
+        $maximo = (int) ($filaMax['maximo'] ?? 0);
+        if ($maximo > 0) {
+            $conexion->query(
+                "INSERT INTO {$tablaContador} (mfundos_id, ultimo_numero_asignado)
+                 VALUES (?, ?)
+                 ON CONFLICT (mfundos_id) DO NOTHING",
+                [$usuario['fundo_id'], $maximo]
+            );
+            $conexion->query(
+                "UPDATE {$tablaContador}
+                    SET ultimo_numero_asignado = GREATEST(ultimo_numero_asignado, ?),
+                        updated = NOW()
+                  WHERE mfundos_id = ?",
+                [$maximo, $usuario['fundo_id']]
+            );
+        }
+    }
+
     $intentosMaximos = 25;
 
     for ($intento = 1; $intento <= $intentosMaximos; $intento++) {
@@ -3297,7 +3358,7 @@ function resolver_correlativo(array $datos, array $config, array $usuario, $cone
 
         if (!$ocupado) {
             $datos[$campo] = $codigo;
-            return [$datos, $esProvisional ? $valorActual : null];
+            return [$datos, $codigoAnterior];
         }
 
         error_log('[SYNC correlativo] ' . $campo . ' = ' . $codigo

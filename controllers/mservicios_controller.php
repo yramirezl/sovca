@@ -1742,15 +1742,21 @@ switch ($action) {
                     } else {
 
                         $cod_hembra = $rs->codigo_rgb_id_animal_hembra;
+                        /* Solo registros ACTIVOS: un parto anulado no debe
+                           aparecer como último parto del servicio (si es
+                           posterior al servicio, además bloquea el guardado
+                           del Control por "fecha de servicio menor al último
+                           parto"). */
                         $buscar_ultimo_parto = Mregnacimiento::find_by_sql("
                                 select 
                                     a.f_parto  from Mregnacimientos a 
                                     where 
                                     mfundos_id=" . $mfundos_id . " and
+                                    a.status=1 and
                                     a.codigo_rgb_id_animal_hembra='$cod_hembra' and
                                     a.id=(select max(b.id) 
                                     from Mregnacimientos b
-                                    where b.codigo_rgb_id_animal_hembra= '$cod_hembra' )
+                                    where b.codigo_rgb_id_animal_hembra= '$cod_hembra' and b.status=1 )
 
                                     union 
 
@@ -1758,10 +1764,11 @@ switch ($action) {
                                     a.fecha_parto as f_parto  from mregservicios a 
                                     where 
                                     mfundos_id=" . $mfundos_id . " and
+                                    a.status=1 and
                                     a.codigo_rgb_id_animal_hembra='$cod_hembra' and
                                     a.id=(select max(b.id) 
                                     from mregservicios b
-                                    where b.codigo_rgb_id_animal_hembra= '$cod_hembra' and estatus_ciclo=2) ;");
+                                    where b.codigo_rgb_id_animal_hembra= '$cod_hembra' and b.status=1 and b.estatus_ciclo=2) ;");
 
                         // Del UNION nos quedamos con el parto MÁS RECIENTE (antes
                         // el último recorrido pisaba el valor y podía quedar uno viejo).

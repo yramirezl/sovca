@@ -50,6 +50,16 @@ BEGIN
     WHERE mfundos_id = p_fundo_id
     FOR UPDATE;
 
+    SELECT GREATEST(
+        v_actual,
+        COALESCE((
+            SELECT MAX((SUBSTRING(codigo_rgb_id_animal FROM '([0-9]+)$'))::int)
+              FROM public.manimales
+             WHERE mfundos_id = p_fundo_id
+               AND codigo_rgb_id_animal ~ '^SOVCA-[0-9]+-[0-9]+$'
+        ), 0)
+    ) INTO v_actual;
+
     UPDATE public.manimalxfundos_contador
        SET ultimo_numero_asignado = v_actual + p_cantidad,
            updated = now()
@@ -81,6 +91,16 @@ BEGIN
     WHERE mfundos_id = p_fundo_id
     FOR UPDATE;
 
+    SELECT GREATEST(
+        v_actual,
+        COALESCE((
+            SELECT MAX((SUBSTRING(codigo_servicio FROM '([0-9]+)$'))::int)
+              FROM public.mregservicios
+             WHERE mfundos_id = p_fundo_id
+               AND codigo_servicio ~ '^RSA-[0-9]+-[0-9]+$'
+        ), 0)
+    ) INTO v_actual;
+
     UPDATE public.mserviciosxfundos_contador
        SET ultimo_numero_asignado = v_actual + p_cantidad,
            updated = now()
@@ -111,6 +131,16 @@ BEGIN
     FROM public.mnacimientoxfundos_contador
     WHERE mfundos_id = p_fundo_id
     FOR UPDATE;
+
+    SELECT GREATEST(
+        v_actual,
+        COALESCE((
+            SELECT MAX((SUBSTRING(codigo_ternero FROM '([0-9]+)$'))::int)
+              FROM public.mregnacimientos
+             WHERE mfundos_id = p_fundo_id
+               AND codigo_ternero ~ '^MA-[0-9]+-[0-9]+$'
+        ), 0)
+    ) INTO v_actual;
 
     UPDATE public.mnacimientoxfundos_contador
        SET ultimo_numero_asignado = v_actual + p_cantidad,
@@ -2339,9 +2369,7 @@ CREATE VIEW public.vregservicios AS
     ( SELECT k.nombre
            FROM public.mestadofisiologicos k
           WHERE (k.id = a.medofisiologicos_id)) AS estado_fisiologico,
-    ( SELECT m.aptitud
-           FROM public.manimales m
-          WHERE ((m.codigo_rgb_id_animal)::text = (a.codigo_rgb_id_animal_hembra)::text)) AS aptitud_h,
+    b.aptitud AS aptitud_h,
     a.status AS estatus_servicio,
     a.dnp,
     a.nro_servicio,
@@ -2354,15 +2382,29 @@ CREATE VIEW public.vregservicios AS
     a.ciclo_reproductivo,
     a.estado_servicio,
     b.aptitud AS aptitud_hembra,
-    ( SELECT c.nombre
-           FROM public.manimales c
-          WHERE ((a.codigo_rgb_id_animal_hembra)::text = (c.codigo_rgb_id_animal)::text)) AS nombre_h,
-    ( SELECT c.nombre
-           FROM public.manimales c
-          WHERE ((a.codigo_rgb_id_animal_macho)::text = (c.codigo_rgb_id_animal)::text)) AS nombre_m
-   FROM public.mregservicios a,
-    public.manimales b
-  WHERE ((a.status = 1) AND (b.status = 1) AND (b.mestatus_id = 1) AND (a.mfundos_id = b.mfundos_id) AND ((b.codigo_rgb_id_animal)::text = (a.codigo_rgb_id_animal_hembra)::text));
+    b.nombre AS nombre_h,
+    macho.nombre AS nombre_m
+   FROM public.mregservicios a
+   JOIN LATERAL (
+        SELECT m.status, m.nro_arete, m.aptitud, m.nombre
+          FROM public.manimales m
+         WHERE m.mfundos_id = a.mfundos_id
+           AND m.codigo_rgb_id_animal::text = a.codigo_rgb_id_animal_hembra::text
+           AND m.status = 1
+           AND m.mestatus_id = 1
+         ORDER BY m.id ASC
+         LIMIT 1
+   ) b ON true
+   LEFT JOIN LATERAL (
+        SELECT m.nombre
+          FROM public.manimales m
+         WHERE m.codigo_rgb_id_animal::text = a.codigo_rgb_id_animal_macho::text
+           AND m.mfundos_id = a.mfundos_id
+           AND m.sexo = 2
+         ORDER BY (m.status = 1) DESC, m.id ASC
+         LIMIT 1
+   ) macho ON true
+  WHERE (a.status = 1);
 
 
 --

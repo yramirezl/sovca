@@ -10,6 +10,7 @@ require_once '../models/Vmfichaxanimale.php';
 
 include '../lib/sanitizar.php';
 require_once '../lib/estatus_animal_helper.php';
+require_once __DIR__ . '/../lib/animal_codigo_helper.php';
 include '../lib/imagen_helper.php';
 
 date_default_timezone_set('America/Caracas');
@@ -551,21 +552,22 @@ switch ($action) {
 
             if ($continue) {
 
-                /// GENERAMOS EL CODIGO PARA EL ANIMAL
-                //***************** */
-                $data_genera_codigo = Manimalxfundo::find_by_sql("SELECT count(id) as cant_animal
-            FROM Manimalxfundos
-            WHERE status=1 and mfundos_id=" . $mfundos_id . ' ;');
-
-                foreach ($data_genera_codigo as $fund_ani) {
-                    $cant_animal = $fund_ani->cant_animal;
+                /* Código desde el contador por fundo, alineado con el
+                   mayor código real y reservado atómicamente. Antes se
+                   usaba count()+1, que chocaba con los códigos de la
+                   PWA offline y reutilizaba números de animales dados
+                   de baja. */
+                try {
+                    $cod_rgb_animal = bovs_codigo_animal_siguiente($mfundos_id);
+                } catch (Throwable $codigo_error) {
+                    echo '<div class="alert alert-danger alert-dismissable">
+                        <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
+                        <input type="hidden" id="tocon" value="0">
+                        <h4><i class="icon fa fa-ban"></i> Alerta!</h4>
+                        No se pudo generar el código del animal: ' . htmlspecialchars($codigo_error->getMessage(), ENT_QUOTES, 'UTF-8') . '
+                      </div>';
+                    break;
                 }
-                if ($cant_animal > 0) {
-                    $contados = $cant_animal + 1;
-                } else {
-                    $contados = 1;
-                }
-                $cod_rgb_animal = 'SOVCA-0' . $mfundos_id . '-0' . $contados;
 
                 // La imagen se guarda DESPUÉS de crear el registro, con el código generado
                 //***************** */
@@ -776,21 +778,22 @@ switch ($action) {
 
             if ($continue) {
 
-                /// GENERAMOS EL CODIGO PARA EL ANIMAL
-                //***************** */
-                $data_genera_codigo = Manimalxfundo::find_by_sql("SELECT count(id) as cant_animal
-            FROM Manimalxfundos
-            WHERE status=1 and mfundos_id=" . $mfundos_id . ' ;');
-
-                foreach ($data_genera_codigo as $fund_ani) {
-                    $cant_animal = $fund_ani->cant_animal;
+                /* Código desde el contador por fundo, alineado con el
+                   mayor código real y reservado atómicamente. Antes se
+                   usaba count()+1, que chocaba con los códigos de la
+                   PWA offline y reutilizaba números de animales dados
+                   de baja. */
+                try {
+                    $cod_rgb_animal = bovs_codigo_animal_siguiente($mfundos_id);
+                } catch (Throwable $codigo_error) {
+                    echo '<div class="alert alert-danger alert-dismissable">
+                        <button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>
+                        <input type="hidden" id="tocon" value="0">
+                        <h4><i class="icon fa fa-ban"></i> Alerta!</h4>
+                        No se pudo generar el código del animal: ' . htmlspecialchars($codigo_error->getMessage(), ENT_QUOTES, 'UTF-8') . '
+                      </div>';
+                    break;
                 }
-                if ($cant_animal > 0) {
-                    $contados = $cant_animal + 1;
-                } else {
-                    $contados = 1;
-                }
-                $cod_rgb_animal = 'SOVCA-0' . $mfundos_id . '-0' . $contados;
 
                 // La imagen se guarda DESPUÉS de crear el registro, con el código generado
                 //***************** */
