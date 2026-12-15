@@ -44,11 +44,16 @@
 3. `scripts/migracion_reservar_rango_maximo.sql`
    Las funciones `reservar_rango_animal/servicio/ternero` ahora parten del
    mayor código realmente usado del fundo, nunca de un contador atrasado.
+4. `scripts/migracion_codigo_animal_unico.sql`
+   Índice único parcial `(mfundos_id, codigo_rgb_id_animal)` para animales
+   activos. Si aún existiera algún código duplicado, la migración se detiene
+   con un mensaje claro antes de crear el índice.
 
 ```bash
 sudo -u postgres psql -d sovca -v ON_ERROR_STOP=1 -f scripts/migracion_vregservicios_codigos_duplicados.sql
 sudo -u postgres psql -d sovca -v ON_ERROR_STOP=1 -f scripts/corregir_codigo_duplicado_san_cipriano.sql
 sudo -u postgres psql -d sovca -v ON_ERROR_STOP=1 -f scripts/migracion_reservar_rango_maximo.sql
+sudo -u postgres psql -d sovca -v ON_ERROR_STOP=1 -f scripts/migracion_codigo_animal_unico.sql
 ```
 
 ### Código
@@ -67,6 +72,12 @@ sudo -u postgres psql -d sovca -v ON_ERROR_STOP=1 -f scripts/migracion_reservar_
   enviado por la PWA ya existe, se genera uno libre y se devuelve
   `codigo_anterior` para que la PWA remapee sus registros; además alinea el
   contador antes de reservar.
+- `lib/importer/AnimalesImporter.php` (importación Excel/CSV): cada animal
+  importado recibe su código con `bovs_codigo_animal_siguiente()` (reserva
+  atómica y verificación de código libre) en lugar de un contador local
+  calculado al inicio de la petición. Se eliminó el contador `proximo_codigo`
+  que podía chocar con altas simultáneas de la web/PWA u otra importación.
+  En la confirmación se revalida también el nombre y se capturan `Throwable`.
 
 ## Verificación
 
