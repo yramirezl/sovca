@@ -33,6 +33,15 @@ $demoActivo  = bovs_demo_activo();
 $demoListo   = $demoActivo && !$mttoActivo && bovs_demo_bd_disponible();
 $diasDemo    = (int) SOVCA_DEMO_DIAS;
 
+$tiposGanaderia = $demoListo
+    ? bovs_demo_tipos_ganaderia()
+    : array(1 => 'OVINA', 2 => 'CAPRINA');
+$tipoGanaderiaDefecto = (int) SOVCA_DEMO_TIPO_GANADERIA_ID;
+if (!isset($tiposGanaderia[$tipoGanaderiaDefecto])) {
+    $clavesTipos = array_keys($tiposGanaderia);
+    $tipoGanaderiaDefecto = !empty($clavesTipos) ? (int) $clavesTipos[0] : 1;
+}
+
 $cap       = bovs_captcha_generar();
 $cap_a     = $cap['a'];
 $cap_b     = $cap['b'];
@@ -845,6 +854,20 @@ $abrirIngreso = isset($_GET['ingresar']) && (string) $_GET['ingresar'] !== '';
           </div>
         </div>
 
+        <div class="form-group">
+          <label for="tipo_ganaderia">Tipo de ganadería</label>
+          <div class="input-wrap">
+            <select id="tipo_ganaderia" name="tipo_ganaderia" class="form-control">
+              <?php foreach ($tiposGanaderia as $idTipo => $nombreTipo): ?>
+                <option value="<?= (int) $idTipo ?>" <?= (int) $idTipo === $tipoGanaderiaDefecto ? 'selected' : '' ?>>
+                  <?= htmlspecialchars(ucfirst(strtolower((string) $nombreTipo)), ENT_QUOTES, 'UTF-8') ?>
+                </option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+          <div class="validation-msg" id="ms_tipo_ganaderia"></div>
+        </div>
+
         <div class="campo-doble">
           <div class="form-group">
             <label for="clave">Contraseña</label>
@@ -1132,6 +1155,11 @@ $abrirIngreso = isset($_GET['ingresar']) && (string) $_GET['ingresar'] !== '';
         el.addEventListener('input', function () { limpiarError('ms_' + (id === 'captcha_respuesta' ? 'captcha' : id)); });
       });
 
+      var selTipoGanaderia = porId('tipo_ganaderia');
+      if (selTipoGanaderia) {
+        selTipoGanaderia.addEventListener('change', function () { limpiarError('ms_tipo_ganaderia'); });
+      }
+
       function validar() {
         var ok = true;
 
@@ -1149,6 +1177,12 @@ $abrirIngreso = isset($_GET['ingresar']) && (string) $_GET['ingresar'] !== '';
         var usuario = porId('usuario').value.trim().toUpperCase();
         if (!/^[A-Z0-9._-]{4,30}$/.test(usuario)) {
           mostrarError('ms_usuario', 'Entre 4 y 30 caracteres: letras, números, punto, guion o guion bajo.');
+          ok = false;
+        }
+
+        var tipoGanaderia = porId('tipo_ganaderia') ? porId('tipo_ganaderia').value : '';
+        if (!tipoGanaderia) {
+          mostrarError('ms_tipo_ganaderia', 'Selecciona el tipo de ganadería.');
           ok = false;
         }
 

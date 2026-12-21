@@ -413,6 +413,7 @@ if (!function_exists('bovs_import_listar_demos')) {
                    u.created,
                    f.id            AS fundo_id,
                    f.nombre        AS fundo_nombre,
+                   f.mtipoganaderias_id,
                    v.fecha_caduca_suscripcion::date AS caduca,
                    COALESCE(d.migrado, false)       AS migrado,
                    d.migrado_a_usuario,

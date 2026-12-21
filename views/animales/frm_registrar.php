@@ -718,6 +718,12 @@ $('#categoria_ingreso').change(function(event) {
     }).done(function(data) {
         $("#categoria_futura").html(data);
 
+        /* Si la categoría futura llega preseleccionada (cuando la de ingreso
+           es la última de la cadena y queda igual a ella), .html() no dispara
+           change y el servicio y demás campos quedaban bloqueados. */
+        if ($("#categoria_futura").val() !== '' && $("#categoria_futura").val() !== null) {
+            $("#categoria_futura").trigger("change");
+        }
     });
 });
 

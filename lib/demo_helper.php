@@ -158,6 +158,45 @@ if (!function_exists('bovs_demo_destino_actual')) {
     }
 }
 
+if (!function_exists('bovs_demo_tipos_ganaderia')) {
+    /**
+     * Tipos de ganadería que puede elegir un productor demo.
+     * Se excluye TODAS (id 3): el fundo debe quedar ovino o caprino.
+     *
+     * @return array<int,string> id => nombre
+     */
+    function bovs_demo_tipos_ganaderia(?PDO $pdo = null)
+    {
+        $defecto = array(1 => 'OVINA', 2 => 'CAPRINA');
+
+        try {
+            if ($pdo === null) {
+                $pdo = bovs_demo_pdo();
+            }
+            $filas = $pdo->query("
+                SELECT id, nombre
+                  FROM mtipoganaderias
+                 WHERE status = 1
+                   AND id <> 3
+                   AND upper(trim(nombre)) <> 'TODAS'
+                 ORDER BY nombre ASC
+            ")->fetchAll(PDO::FETCH_KEY_PAIR);
+
+            if (!empty($filas)) {
+                $tipos = array();
+                foreach ($filas as $id => $nombre) {
+                    $tipos[(int) $id] = (string) $nombre;
+                }
+                return $tipos;
+            }
+        } catch (Throwable $e) {
+            /* Sin base disponible se usan los tipos históricos. */
+        }
+
+        return $defecto;
+    }
+}
+
 if (!function_exists('bovs_demo_ip')) {
     /**
      * IP del visitante (para el límite de cuentas por día).
@@ -201,9 +240,11 @@ if (!function_exists('bovs_demo_preparar')) {
                 ip              varchar(60),
                 fecha_caduca    date,
                 email_verificado boolean DEFAULT false,
+                mtipoganaderias_id integer DEFAULT 1,
                 created         timestamp without time zone DEFAULT now()
             )",
             "ALTER TABLE demo_registros ADD COLUMN IF NOT EXISTS email_verificado boolean DEFAULT false",
+            "ALTER TABLE demo_registros ADD COLUMN IF NOT EXISTS mtipoganaderias_id integer DEFAULT 1",
             "ALTER TABLE demo_registros ADD COLUMN IF NOT EXISTS migrado boolean DEFAULT false",
             "ALTER TABLE demo_registros ADD COLUMN IF NOT EXISTS migrado_a_usuario integer",
             "ALTER TABLE demo_registros ADD COLUMN IF NOT EXISTS migrado_fundo_id integer",
@@ -225,9 +266,11 @@ if (!function_exists('bovs_demo_preparar')) {
                 intentos        smallint     NOT NULL DEFAULT 0,
                 ultimo_envio    timestamp    NOT NULL DEFAULT now(),
                 ip              varchar(60),
+                mtipoganaderias_id integer  NOT NULL DEFAULT 1,
                 usado           boolean      NOT NULL DEFAULT false,
                 created         timestamp without time zone DEFAULT now()
             )",
+            "ALTER TABLE demo_verificaciones ADD COLUMN IF NOT EXISTS mtipoganaderias_id integer NOT NULL DEFAULT 1",
             "CREATE INDEX IF NOT EXISTS idx_demo_verif_usuario ON demo_verificaciones (upper(username), usado)",
             "CREATE INDEX IF NOT EXISTS idx_demo_verif_email ON demo_verificaciones (lower(email), usado)",
         );
@@ -350,6 +393,7 @@ if (!function_exists('bovs_demo_validar')) {
         $clave   = (string) (isset($datos['clave']) ? $datos['clave'] : '');
         $clave2  = (string) (isset($datos['clave2']) ? $datos['clave2'] : '');
         $fundo   = trim((string) (isset($datos['fundo']) ? $datos['fundo'] : ''));
+        $tipoGanaderia = (int) (isset($datos['tipo_ganaderia']) ? $datos['tipo_ganaderia'] : 0);
 
         $errores = array();
 
@@ -375,6 +419,10 @@ if (!function_exists('bovs_demo_validar')) {
             $errores[] = 'El nombre del fundo no puede pasar de 120 caracteres.';
         }
 
+        if ($tipoGanaderia <= 0) {
+            $errores[] = 'Selecciona el tipo de ganadería.';
+        }
+
         if ($fundo === '') {
             $fundo = 'Fundo Demo ' . $usuario;
         }
@@ -382,11 +430,12 @@ if (!function_exists('bovs_demo_validar')) {
         return array(
             'errores' => $errores,
             'datos'   => array(
-                'nombre'  => $nombre,
-                'email'   => $email,
-                'usuario' => $usuario,
-                'clave'   => $clave,
-                'fundo'   => $fundo,
+                'nombre'          => $nombre,
+                'email'           => $email,
+                'usuario'         => $usuario,
+                'clave'           => $clave,
+                'fundo'           => $fundo,
+                'tipo_ganaderia'  => $tipoGanaderia,
             ),
         );
     }
@@ -451,6 +500,16 @@ if (!function_exists('bovs_demo_crear_cuenta_verificada')) {
             $rolProductorId = bovs_demo_catalogo_id($pdo, 'mroles', 'PRODUCTOR');
             $tipoUsuarioId = bovs_demo_catalogo_id($pdo, 'mtipousuarios', 'USUARIO', 2);
 
+            $tiposGanaderia = bovs_demo_tipos_ganaderia($pdo);
+            $tipoGanaderia = (int) (isset($pend['mtipoganaderias_id']) ? $pend['mtipoganaderias_id'] : 0);
+            if (!isset($tiposGanaderia[$tipoGanaderia])) {
+                $tipoGanaderia = (int) SOVCA_DEMO_TIPO_GANADERIA_ID;
+                if (!isset($tiposGanaderia[$tipoGanaderia])) {
+                    $claves = array_keys($tiposGanaderia);
+                    $tipoGanaderia = !empty($claves) ? (int) $claves[0] : 1;
+                }
+            }
+
             if ($rolProductorId <= 0 || $tipoUsuarioId <= 0) {
                 return array('ok' => false, 'msg' => 'No se encontró un rol PRODUCTOR y un tipo USUARIO activos y únicos en los catálogos de la demostración.');
             }
@@ -511,7 +570,7 @@ if (!function_exists('bovs_demo_crear_cuenta_verificada')) {
                 'Creado automáticamente desde el acceso demostrativo (vigencia ' . $dias . ' días).',
                 $usuarioId,
                 $usuarioId,
-                (int) SOVCA_DEMO_TIPO_GANADERIA_ID,
+                $tipoGanaderia,
                 $plan,
             ));
             $fundoId = (int) $st->fetchColumn();
@@ -534,8 +593,8 @@ if (!function_exists('bovs_demo_crear_cuenta_verificada')) {
             $st->execute(array($fundoId, $usuarioId));
 
             /* --- 6. Bitácora demo ---------------------------------- */
-            $st = $pdo->prepare('INSERT INTO demo_registros (musuarios_id, mfundos_id, username, email, ip, fecha_caduca, email_verificado) VALUES (?, ?, ?, ?, ?, ?, true)');
-            $st->execute(array($usuarioId, $fundoId, $d['usuario'], $d['email'], bovs_demo_ip(), $caduca));
+            $st = $pdo->prepare('INSERT INTO demo_registros (musuarios_id, mfundos_id, username, email, ip, fecha_caduca, email_verificado, mtipoganaderias_id) VALUES (?, ?, ?, ?, ?, ?, true, ?)');
+            $st->execute(array($usuarioId, $fundoId, $d['usuario'], $d['email'], bovs_demo_ip(), $caduca, $tipoGanaderia));
 
             $pdo->commit();
         } catch (Throwable $e) {
@@ -684,6 +743,11 @@ if (!function_exists('bovs_demo_solicitar_cuenta')) {
             $pdo = bovs_demo_pdo();
             bovs_demo_preparar($pdo);
 
+            $tiposGanaderia = bovs_demo_tipos_ganaderia($pdo);
+            if (!isset($tiposGanaderia[(int) $d['tipo_ganaderia']])) {
+                return array('ok' => false, 'msg' => 'El tipo de ganadería seleccionado no es válido.');
+            }
+
             /* --- Cuota por IP (24 h). 0 = sin límite ------------------ */
             $limite = (int) SOVCA_DEMO_MAX_POR_IP;
             if ($limite > 0) {
@@ -748,8 +812,8 @@ if (!function_exists('bovs_demo_solicitar_cuenta')) {
             $ins = $pdo->prepare('
                 INSERT INTO demo_verificaciones
                     (username, email, nombre, fundo, password_hash, codigo_hash,
-                     expira, intentos, ultimo_envio, ip)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 0, now(), ?)
+                     expira, intentos, ultimo_envio, ip, mtipoganaderias_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 0, now(), ?, ?)
                 RETURNING id
             ');
             $ins->execute(array(
@@ -761,6 +825,7 @@ if (!function_exists('bovs_demo_solicitar_cuenta')) {
                 bovs_mail_codigo_hash($codigo),
                 $expira,
                 bovs_demo_ip(),
+                (int) $d['tipo_ganaderia'],
             ));
             $pendienteId = (int) $ins->fetchColumn();
 

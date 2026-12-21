@@ -104,6 +104,7 @@ switch ($action) {
             'clave'   => isset($_POST['clave']) ? $_POST['clave'] : '',
             'clave2'  => isset($_POST['clave2']) ? $_POST['clave2'] : '',
             'fundo'   => isset($_POST['fundo']) ? $_POST['fundo'] : '',
+            'tipo_ganaderia' => isset($_POST['tipo_ganaderia']) ? $_POST['tipo_ganaderia'] : '',
         ));
 
         if (empty($resultado['ok'])) {

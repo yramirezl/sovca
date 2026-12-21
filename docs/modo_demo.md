@@ -95,8 +95,8 @@ tablas propias del modo demo:
 
 | Tabla | Para qué |
 |---|---|
-| `demo_verificaciones` | Solicitudes pendientes: datos de la cuenta, hash del código, expiración, intentos y último envío. |
-| `demo_registros` | Bitácora de cuentas creadas: usuario, fundo, correo, IP, vencimiento y `email_verificado`. |
+| `demo_verificaciones` | Solicitudes pendientes: datos de la cuenta, tipo de ganadería elegido, hash del código, expiración, intentos y último envío. |
+| `demo_registros` | Bitácora de cuentas creadas: usuario, fundo, tipo de ganadería, correo, IP, vencimiento y `email_verificado`. |
 
 ---
 
@@ -131,6 +131,9 @@ El diseño soporta **muchas cuentas demo simultáneas**:
 2. Pantalla `views/demo/index.php`, paso 1:
    - nombre, correo, usuario, contraseña (con la misma política del sistema),
    - nombre del fundo (opcional; por defecto `Fundo Demo <USUARIO>`),
+   - **tipo de ganadería** (ovina o caprina): define el tipo del fundo y la
+     sesión, así que todas las pruebas usan las categorías, razas y períodos
+     de la ganadería elegida,
    - captcha (el mismo del login) y aceptación de condiciones.
 3. `demo_controller.php` → `bovs_demo_solicitar_cuenta()`:
    - valida duplicados de usuario/correo y el límite por IP,

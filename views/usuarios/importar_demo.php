@@ -443,6 +443,7 @@ VerificarAdmin($_SESSION['rolx']);
         $('#cu_clave').val('');
         $('#cu_clave2').val('');
         $('#cu_fundo').val(ACTUAL.fundo_nombre || '');
+        $('#cu_ganaderia').val(String(ACTUAL.mtipoganaderias_id || 1));
         $('#cu_rif').val('V-' + String(ACTUAL.username || '').replace(/[^A-Z0-9]/gi, '').substr(0, 12));
         $('#cuenta-demo-etiqueta').text('Cuenta demo: ' + ACTUAL.username + ' · vence ' + fecha(ACTUAL.caduca));
 
