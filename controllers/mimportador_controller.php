@@ -6,6 +6,11 @@
      action=descargar_catalogo   → CSV con razas/categorias/lotes/etc.
      action=validar              → recibe CSV, devuelve JSON
      action=confirmar            → inserta las filas decididas
+     action=importaciones        → lotes recientes del fundo (revisión)
+     action=revertir             → deshace un lote confirmado
+
+   Solo el perfil administrador (roles 1 y 4) puede usar el
+   importador; el resto recibe 403.
    ============================================================ */
 
 error_reporting(E_ALL & ~E_WARNING & ~E_DEPRECATED & ~E_NOTICE);
@@ -18,6 +23,22 @@ $usuario_id       = isset($_SESSION['idusuariox'])        ? intval($_SESSION['id
 $mfundos_id       = isset($_SESSION['mfundos_id'])        ? intval($_SESSION['mfundos_id'])        : 0;
 $t_ganaderia      = isset($_SESSION['tipo_ganaderia'])    ? intval($_SESSION['tipo_ganaderia'])    : 0;
 $maximo_registros = isset($_SESSION['maximo_registros'])  ? intval($_SESSION['maximo_registros'])  : 999999;
+$rol              = isset($_SESSION['rolx'])              ? intval($_SESSION['rolx'])              : 0;
+
+/* El administrador (roles 1 y 4) solo puede importar fichas de animales
+   del fundo de un productor mientras esté en Modo Soporte. */
+$soporteActivo = !empty($_SESSION['supervisor_mode']);
+$soporteExpira = isset($_SESSION['supervisor_expira']) ? intval($_SESSION['supervisor_expira']) : 0;
+$soporteFundo  = isset($_SESSION['supervisor_fundo'])  ? intval($_SESSION['supervisor_fundo'])  : 0;
+if (!in_array($rol, array(1, 4), true)
+    || !$soporteActivo
+    || ($soporteExpira > 0 && time() >= $soporteExpira)
+    || ($soporteFundo > 0 && $soporteFundo !== $mfundos_id)) {
+    http_response_code(403);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(array('ok' => false, 'error' => 'El importador solo está disponible para el administrador en Modo Soporte.'));
+    exit;
+}
 
 if ($usuario_id <= 0 || $mfundos_id <= 0) {
     header('Content-Type: application/json');
@@ -156,9 +177,38 @@ switch ($action) {
             exit;
         }
 
-        $res = $imp->confirmarImportacion($filas_ok);
-        header('Content-Type: application/json');
+        $archivo = isset($_POST['archivo']) ? basename((string) $_POST['archivo']) : '';
+
+        try {
+            $res = $imp->confirmarImportacion($filas_ok, $archivo);
+        } catch (Throwable $e) {
+            error_log('[importador animales] confirmar: ' . $e->getMessage());
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(array('ok' => false, 'error' => $e->getMessage()));
+            exit;
+        }
+
+        header('Content-Type: application/json; charset=utf-8');
         echo json_encode(array('ok' => true, 'resultado' => $res));
+        exit;
+
+    case 'importaciones':
+        $lotes = AnimalesImportacionLog::listar($mfundos_id, 8);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(array('ok' => true, 'importaciones' => $lotes));
+        exit;
+
+    case 'revertir':
+        $importacion_id = isset($_POST['importacion_id']) ? intval($_POST['importacion_id']) : 0;
+
+        $res = AnimalesImportacionLog::revertir($importacion_id, $mfundos_id, $usuario_id);
+        if (!empty($res['ok']) && isset($_SESSION['maximo_registros'])) {
+            $activos = AnimalesImportacionLog::animalesActivos($mfundos_id);
+            $_SESSION['acceso_reg_animales'] = ((int) $_SESSION['maximo_registros'] > $activos) ? 1 : 0;
+        }
+
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode($res);
         exit;
 
     default:

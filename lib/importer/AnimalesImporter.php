@@ -4,6 +4,7 @@
    ============================================================ */
 
 require_once __DIR__ . '/NormalizadorNombres.php';
+require_once __DIR__ . '/AnimalesImportacionLog.php';
 require_once __DIR__ . '/../estatus_animal_helper.php';
 require_once __DIR__ . '/../arete_helper.php';
 require_once __DIR__ . '/../animal_codigo_helper.php';
@@ -25,6 +26,9 @@ class AnimalesImporter
     private $nros_arete_existentes = array();
     private $nombres_existentes = array();
     private $cantidad_actual = 0;
+
+    /* Lote de la importación en curso (para poder revertirla después). */
+    private $importacion_id = 0;
 
     const LIMITE_FILAS = 500;
 
@@ -464,7 +468,7 @@ class AnimalesImporter
     /* ============================================================
        CONFIRMAR IMPORTACION
        ============================================================ */
-    public function confirmarImportacion($filas_validadas)
+    public function confirmarImportacion($filas_validadas, $archivo = '')
     {
         require_once __DIR__ . '/../../models/Manimale.php';
         require_once __DIR__ . '/../../models/Manimalxfundo.php';
@@ -473,6 +477,17 @@ class AnimalesImporter
         $errores = array();
         $hoy = date('d-m-Y');
         $nuevos_ids = array();
+        $animales_insertados = array();
+
+        /* Lote que permite revisar y revertir esta importación. Si no se
+           puede abrir no se inserta nada: quedarían animales sin forma de
+           deshacer la carga. */
+        $this->importacion_id = AnimalesImportacionLog::crear(
+            $this->mfundos_id,
+            $this->usuario_id,
+            $archivo,
+            count($filas_validadas)
+        );
 
         foreach ($filas_validadas as $fila) {
             if (empty($fila['datos']))
@@ -585,7 +600,59 @@ class AnimalesImporter
                 $relacion->manimales_id = $animal->id;
                 $relacion->mfundos_id = $this->mfundos_id;
                 $relacion->user_create = $this->usuario_id;
-                $relacion->save();
+
+                $relacion_ok = false;
+                $relacion_error = '';
+                try {
+                    $relacion_ok = (bool) $relacion->save();
+                } catch (Throwable $e_rel) {
+                    $relacion_error = $e_rel->getMessage();
+                }
+                if (!$relacion_ok) {
+                    /* Sin la relación el animal queda a medias; se deshace
+                       la ficha recién creada para no dejar huérfanos. */
+                    try {
+                        $animal->delete();
+                    } catch (Throwable $e_del) {
+                        // Se informa el error original de la relación.
+                    }
+                    $errores[] = "Fila {$fila_num}: " . ($relacion_error !== ''
+                        ? $relacion_error
+                        : 'error al guardar la relacion del animal');
+                    continue;
+                }
+
+                /* Anotar la ficha en el lote: si no queda registrada, no se
+                   podría revertir, así que se deshace la fila completa. */
+                try {
+                    AnimalesImportacionLog::registrarDetalle(
+                        $this->importacion_id,
+                        'manimales',
+                        (int) $animal->id
+                    );
+                } catch (Throwable $e_det) {
+                    try {
+                        $relacion->delete();
+                    } catch (Throwable $e_rel_del) {
+                        // Se informa el error del registro del lote.
+                    }
+                    try {
+                        $animal->delete();
+                    } catch (Throwable $e_ani_del) {
+                        // Se informa el error del registro del lote.
+                    }
+                    $errores[] = "Fila {$fila_num}: no se pudo registrar la importación: " . $e_det->getMessage();
+                    continue;
+                }
+
+                $animales_insertados[] = array(
+                    'id' => (int) $animal->id,
+                    'codigo' => (string) $animal->codigo_rgb_id_animal,
+                    'nombre' => (string) $animal->nombre,
+                    'nro_arete' => (string) $animal->nro_arete,
+                    'sexo' => (int) $animal->sexo,
+                    'fila' => $fila_num
+                );
 
                 $insertados++;
             } catch (Throwable $e) {
@@ -593,7 +660,16 @@ class AnimalesImporter
             }
         }
 
-        return array('insertados' => $insertados, 'errores' => $errores);
+        $importacion_id = (int) $this->importacion_id;
+        AnimalesImportacionLog::cerrar($importacion_id, $insertados, count($errores));
+        $this->importacion_id = 0;
+
+        return array(
+            'insertados' => $insertados,
+            'errores' => $errores,
+            'importacion_id' => $importacion_id,
+            'animales' => $animales_insertados
+        );
     }
 
     /* ============================================================
@@ -627,7 +703,9 @@ class AnimalesImporter
                 $r->mfundos_id = $this->mfundos_id;
                 $r->mtipoganaderias_id = $this->t_ganaderia;
                 $r->status = 1;
-                $r->save();
+                if ($r->save()) {
+                    $this->registrarCatalogoCreado('mrazas', (int) $r->id);
+                }
                 $nuevos_ids['raza'][$key] = $r->id;
             }
             $datos['mrazas_id'] = $nuevos_ids['raza'][$key];
@@ -645,7 +723,9 @@ class AnimalesImporter
                 $c->mfundos_id = $this->mfundos_id;
                 $c->mtipoganaderias_id = $this->t_ganaderia;
                 $c->status = 1;
-                $c->save();
+                if ($c->save()) {
+                    $this->registrarCatalogoCreado('mcategorias', (int) $c->id);
+                }
                 $nuevos_ids['cat'][$key] = $c->id;
             }
             $datos['categoria_ingreso_id'] = $nuevos_ids['cat'][$key];
@@ -663,7 +743,9 @@ class AnimalesImporter
                 $c->mfundos_id = $this->mfundos_id;
                 $c->mtipoganaderias_id = $this->t_ganaderia;
                 $c->status = 1;
-                $c->save();
+                if ($c->save()) {
+                    $this->registrarCatalogoCreado('mcategorias', (int) $c->id);
+                }
                 $nuevos_ids['cat'][$key] = $c->id;
             }
             $datos['categoria_futura_id'] = $nuevos_ids['cat'][$key];
@@ -677,12 +759,29 @@ class AnimalesImporter
                 $l->nombre = $datos['nuevo_lote'];
                 $l->mfundos_id = $this->mfundos_id;
                 $l->status = 1;
-                $l->save();
+                if ($l->save()) {
+                    $this->registrarCatalogoCreado('mlotes', (int) $l->id);
+                }
                 $nuevos_ids['lote'][$key] = $l->id;
             }
             $datos['mlotes_id'] = $nuevos_ids['lote'][$key];
         }
 
         return $datos;
+    }
+
+    /**
+     * Anota en el lote un catálogo creado con "Crear nuevo".
+     */
+    private function registrarCatalogoCreado($tabla, $id)
+    {
+        if ($id <= 0) {
+            return;
+        }
+        try {
+            AnimalesImportacionLog::registrarDetalle($this->importacion_id, $tabla, $id);
+        } catch (Throwable $e) {
+            error_log('[importador animales] no se pudo registrar el catalogo ' . $tabla . ' #' . $id . ': ' . $e->getMessage());
+        }
     }
 }

@@ -8,6 +8,7 @@ if ($rol_actual == 3) {
     die();
 }
 $es_admin_vista = in_array($rol_actual, [1, 4]);
+$usuario_filtro = isset($_GET['musuarios_id']) ? (int) $_GET['musuarios_id'] : 0;
 ?>
 <?php include("../layouts/constantes.php") ?>
 <?php include_once("../layouts/cabecera.php") ?>
@@ -162,6 +163,30 @@ $es_admin_vista = in_array($rol_actual, [1, 4]);
     .sync-btn-detalle:hover {
         background: #eff6ff;
         border-color: #93c5fd;
+    }
+
+    .sync-acciones {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+    }
+
+    .sync-btn-desvincular {
+        border: 1px solid #fca5a5;
+        background: #fff;
+        color: #b91c1c;
+        border-radius: 8px;
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .sync-btn-desvincular:hover {
+        background: #fef2f2;
+        border-color: #f87171;
     }
 
     /* Tabla fija: los anchos en % se respetan y el texto largo (mensajes de
@@ -363,8 +388,10 @@ $es_admin_vista = in_array($rol_actual, [1, 4]);
             <span class="crud-header__icon"><i class="fa fa-exchange"></i></span>
             <div class="crud-header__text">
                 <h3 class="crud-header__title">Resumen de Sincronización</h3>
-                <p class="crud-header__subtitle">
-                    <?php if ($es_admin_vista): ?>
+                <p class="crud-header__subtitle" id="sync-subtitulo">
+                    <?php if ($usuario_filtro > 0): ?>
+                        Sincronizaciones de las conexiones del usuario seleccionado
+                    <?php elseif ($es_admin_vista): ?>
                         Actividad del modo offline de todos los fundos: qué enviaron los equipos y dónde falló
                     <?php else: ?>
                         Actividad del modo offline de los equipos de tu fundo
@@ -394,6 +421,11 @@ $es_admin_vista = in_array($rol_actual, [1, 4]);
                 </button>
             </div>
             <div class="crud-toolbar__right">
+                <?php if ($usuario_filtro > 0): ?>
+                    <a href="sincronizaciones.php" class="crud-btn crud-btn--ghost" style="text-decoration:none;">
+                        <i class="fa fa-users"></i> <span>Ver todos</span>
+                    </a>
+                <?php endif; ?>
                 <a href="index.php" class="crud-btn crud-btn--ghost" style="text-decoration:none;">
                     <i class="fa fa-arrow-left"></i> <span>Volver a dispositivos</span>
                 </a>
@@ -433,6 +465,9 @@ $es_admin_vista = in_array($rol_actual, [1, 4]);
             Cada equipo reporta su sincronización al enviar o recibir datos.
             Presioná <strong>Ver detalle</strong> para ver la línea de tiempo y <strong>en qué registro falló</strong>
             cada envío (módulo, código del animal o documento y el motivo que devolvió el servidor).
+            <?php if ($usuario_filtro > 0): ?>
+                Se muestran las conexiones activas e históricas del usuario seleccionado.
+            <?php endif; ?>
         </div>
 
         <div class="crud-table-wrap">
@@ -440,7 +475,7 @@ $es_admin_vista = in_array($rol_actual, [1, 4]);
                 <thead>
                     <tr>
                         <th>Dispositivo</th>
-                        <th>Usuario / Fundo</th>
+                        <th><?php echo $usuario_filtro > 0 ? 'Fundo / modo' : 'Usuario / Fundo'; ?></th>
                         <th>Sincronizaciones</th>
                         <th>Fallos</th>
                         <th>Último fallo · dónde falló</th>
@@ -478,6 +513,7 @@ $(document).ready(function () {
 
     var PERIODO = 30;
     var SOLO_FALLOS = false;
+    var USUARIO_FILTRO = <?php echo $usuario_filtro > 0 ? $usuario_filtro : 'null'; ?>;
 
     var MODO_HTML = {
         gestion: '<span class="crud-badge crud-badge--warning"><i class="fa fa-pencil"></i> Gestión</span>',
@@ -522,7 +558,7 @@ $(document).ready(function () {
             "data": "usuario_nombre",
             "render": function (data, type, row) {
                 if (type !== 'display') return data;
-                var html = '<strong>' + esc(data) + '</strong>';
+                var html = USUARIO_FILTRO ? '' : '<strong>' + esc(data) + '</strong>';
 
                 if (row.fundos_nombres) {
                     html += '<span style="display:block;margin-top:2px;">'
@@ -573,13 +609,17 @@ $(document).ready(function () {
             "data": "fallo_modulo_etiqueta",
             "render": function (data, type, row) {
                 if (type === 'sort' || type === 'type') return row.ultimo_fallo_ts || 0;
-                if (!row.fallo_modulo_etiqueta) {
+                if (!row.fallo_modulo_etiqueta && !row.fallo_accion && !row.fallo_mensaje) {
+                    if (Number(row.fallos || 0) > 0) {
+                        return '<span style="color:#b91c1c;font-weight:600;">Fallo sin detalle</span>';
+                    }
                     return '<span style="color:#94a3b8;">Sin fallos</span>';
                 }
                 var accion = row.fallo_accion ? String(row.fallo_accion).toUpperCase() : '';
+                var moduloEtiqueta = row.fallo_modulo_etiqueta || 'General';
                 var html = '<span style="font-weight:700;color:#b91c1c;font-size:12.5px;">'
                     + esc(row.ultimo_fallo) + '</span> '
-                    + '<span class="crud-badge crud-badge--warning">' + esc(row.fallo_modulo_etiqueta) + '</span>';
+                    + '<span class="crud-badge crud-badge--warning">' + esc(moduloEtiqueta) + '</span>';
                 if (accion) {
                     html += ' <span style="font-size:10px;font-weight:700;color:#94a3b8;">' + esc(accion) + '</span>';
                 }
@@ -596,9 +636,18 @@ $(document).ready(function () {
             "orderable": false,
             "className": "text-center",
             "render": function (data, type, row) {
-                return '<button type="button" class="sync-btn-detalle" data-dispositivo="'
+                var html = '<div class="sync-acciones">';
+                html += '<button type="button" class="sync-btn-detalle" data-dispositivo="'
                     + esc(row.dispositivo_id) + '" data-usuario="' + esc(row.musuarios_id) + '">'
                     + '<i class="fa fa-list-ul"></i> Ver detalle</button>';
+                if (row.puede_desvincular) {
+                    html += '<button type="button" class="sync-btn-desvincular" data-dispositivo="'
+                        + esc(row.dispositivo_id) + '" data-usuario="' + esc(row.musuarios_id)
+                        + '" data-por-usuario="' + (row.desvinculacion_por_usuario ? '1' : '0') + '">'
+                        + '<i class="fa fa-chain-broken"></i> Desvincular</button>';
+                }
+                html += '</div>';
+                return html;
             }
         }
     ];
@@ -614,9 +663,16 @@ $(document).ready(function () {
                 d.action = 'resumen_sync';
                 d.dias = PERIODO;
                 d.solo_fallos = SOLO_FALLOS ? '1' : '0';
+                if (USUARIO_FILTRO) d.musuarios_id = USUARIO_FILTRO;
             },
             "dataSrc": function (json) {
                 pintarKpis(json && json.totales ? json.totales : {});
+                if (USUARIO_FILTRO) {
+                    var nombreUsuario = json && json.usuario_filtro_nombre
+                        ? json.usuario_filtro_nombre
+                        : 'usuario #' + USUARIO_FILTRO;
+                    $('#sync-subtitulo').text('Conexiones de ' + nombreUsuario + ': sincronizaciones activas e históricas');
+                }
                 if (json && json.resultado === 'error') {
                     mostrarMensaje(json.mensaje || 'No se pudo cargar el resumen.', 'error');
                     return [];
@@ -631,12 +687,12 @@ $(document).ready(function () {
         "order": [[idxFallo, "desc"]],
         "columns": columnas,
         "columnDefs": [
-            { "width": "22%", "targets": 0 },
-            { "width": "20%", "targets": 1 },
+            { "width": "21%", "targets": 0 },
+            { "width": "18%", "targets": 1 },
             { "width": "12%", "targets": 2, "className": "text-center" },
-            { "width": "11%", "targets": 3, "className": "text-center" },
-            { "width": "24%", "targets": 4 },
-            { "width": "11%", "targets": 5, "orderable": false }
+            { "width": "10%", "targets": 3, "className": "text-center" },
+            { "width": "25%", "targets": 4 },
+            { "width": "14%", "targets": 5, "orderable": false }
         ],
         "fnRowCallback": function (nRow, mData) {
             $('td:first', nRow).css('font-weight', 'bold');
@@ -751,6 +807,103 @@ $(document).ready(function () {
             pintarEventos(resp.eventos || []);
         }).fail(function () {
             $('#sync-modal-body').html('<div class="sync-vacio">No se pudo contactar al servidor.</div>');
+        });
+    });
+
+    /* ============================================================
+       DESVINCULAR DESDE EL DETALLE DEL USUARIO
+       ============================================================ */
+    $(document).on('click', '.sync-btn-desvincular', function () {
+        var boton = $(this);
+        var fila = tabla.row(boton.closest('tr')).data() || {};
+        var porUsuario = boton.attr('data-por-usuario') === '1';
+        var dispositivo = porUsuario ? '' : (boton.attr('data-dispositivo') || '');
+        var usuarioId = parseInt(boton.attr('data-usuario'), 10) || 0;
+        if (!dispositivo && !(porUsuario && usuarioId > 0)) return;
+
+        var fundos = fila.fundos_nombres ? String(fila.fundos_nombres) : '';
+        var sufijoFundo = '';
+        if (fundos) {
+            sufijoFundo = fundos.indexOf(', ') !== -1
+                ? ' de los fundos <strong>' + esc(fundos) + '</strong>'
+                : ' del fundo <strong>' + esc(fundos) + '</strong>';
+        }
+
+        var nombreUsuario = esc(fila.usuario_nombre || ('usuario #' + usuarioId));
+        var detalle;
+        if (porUsuario) {
+            detalle = 'Esta fila agrupa sincronizaciones <strong>sin identificador de dispositivo</strong>. '
+                + 'No hay un equipo puntual que desvincular: se desvincularán los '
+                + '<strong>equipos activos del usuario ' + nombreUsuario + '</strong>'
+                + '.<br><br>'
+                + '<div style="background:#fff3cd; border:1px solid #e6d89a; padding:10px; border-radius:6px; font-size:12px;">'
+                + '<i class="fa fa-exclamation-triangle" style="color:#8a5a00;"></i> '
+                + '<strong>Advertencia:</strong> si alguno de esos equipos tiene registros sin sincronizar, '
+                + 'se perderán para siempre. El usuario deberá volver a activar el modo offline.'
+                + '</div>';
+        } else {
+            detalle = 'Vas a desvincular el dispositivo <strong>"' + esc(fila.nombre_dispositivo || 'Equipo') + '"</strong>'
+                + ' del usuario <strong>' + esc(fila.usuario_nombre || '') + '</strong>'
+                + sufijoFundo
+                + '.<br><br>'
+                + '<div style="background:#fff3cd; border:1px solid #e6d89a; padding:10px; border-radius:6px; font-size:12px;">'
+                + '<i class="fa fa-exclamation-triangle" style="color:#8a5a00;"></i> '
+                + '<strong>Advertencia:</strong> si este dispositivo tiene registros sin sincronizar, '
+                + 'se perderán para siempre. El usuario dejará de poder sincronizarse desde ese equipo '
+                + 'hasta que vuelva a activar el modo offline en otro dispositivo.'
+                + '</div>';
+        }
+
+        $.confirm({
+            title: porUsuario ? '¿Desvincular los equipos del usuario?' : '¿Desvincular este dispositivo?',
+            content: detalle,
+            confirmButton: 'Sí, desvincular',
+            cancelButton: 'Cancelar',
+            confirmButtonClass: 'btn-danger',
+            cancelButtonClass: 'btn-default',
+            confirm: function () {
+                var payload = { action: 'desvincular' };
+                if (porUsuario) {
+                    payload.musuarios_id = usuarioId;
+                } else {
+                    payload.dispositivo_id = dispositivo;
+                }
+                $.post('../../controllers/mdispositivos_controller.php', payload).done(function (data) {
+                    var resp = data;
+                    if (typeof data === 'string') {
+                        try { resp = JSON.parse(data); } catch (e) {
+                            resp = { resultado: 'error', mensaje: 'Respuesta inválida.' };
+                        }
+                    }
+                    if (resp.resultado === 'ok') {
+                        $('.message').html(
+                            '<div class="alert alert-success alert-dismissable">'
+                            + '<button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>'
+                            + '<h4><i class="fa fa-check"></i> Alerta!</h4>'
+                            + esc(resp.mensaje || 'Dispositivo desvinculado.')
+                            + '</div>'
+                        );
+                        tabla.ajax.reload(null, false);
+                        window.setTimeout(function () { $('.alert').alert('close'); }, 4000);
+                    } else {
+                        $('.message').html(
+                            '<div class="alert alert-danger alert-dismissable">'
+                            + '<button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>'
+                            + '<h4><i class="icon fa fa-ban"></i> Alerta!</h4>'
+                            + esc(resp.mensaje || 'No se pudo desvincular el dispositivo.')
+                            + '</div>'
+                        );
+                    }
+                }).fail(function () {
+                    $('.message').html(
+                        '<div class="alert alert-danger alert-dismissable">'
+                        + '<button class="close" aria-hidden="true" data-dismiss="alert" type="button">×</button>'
+                        + '<h4><i class="icon fa fa-ban"></i> Alerta!</h4>'
+                        + 'Error de comunicación con el servidor.'
+                        + '</div>'
+                    );
+                });
+            }
         });
     });
 

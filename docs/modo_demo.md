@@ -400,6 +400,12 @@ Si el administrador decide **no importar** nada, con el botón de la papelera
 - Claves de catálogos propios del fundo (lote, potrero, raza, categoría,
   producto, presentación, período, control, movimiento…) se **remapean** con el
   offset de la tabla referenciada.
+- `codigo_rgb_id_animal` se **renumera** con el estándar del fundo oficial
+  (`SOVCA-0<fundo>-0<n>`, en sucesión desde 01: los animales activos primero y
+  los dados de baja después). El mapa código demo → código nuevo se aplica
+  también a las referencias por código en servicios, nacimientos, leches,
+  pesos, controles, desincorporaciones y movimientos de rebaño; el contador
+  `manimalxfundos_contador` queda por encima del último código reasignado.
 - `uuid_local` se **regenera** (tiene índice único) y `user_create`/
   `user_modify` pasan al usuario oficial.
 - Antes de copiar se valida que el usuario y el fundo destino estén vinculados,

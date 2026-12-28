@@ -1,6 +1,16 @@
 <?php
 include("../../lib/validar_session.php");
 ValidaSession("../login");
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+$rolImportador = isset($_SESSION['rolx']) ? (int) $_SESSION['rolx'] : 0;
+$enModoSoporte = !empty($_SESSION['supervisor_mode']);
+if (!in_array($rolImportador, array(1, 4), true) || !$enModoSoporte) {
+    header('Location: ../inicio/denegado');
+    exit();
+}
 ?>
 <?php include("../layouts/constantes.php") ?>
 <?php include_once("../layouts/cabecera.php") ?>
@@ -118,6 +128,37 @@ ValidaSession("../login");
     </div>
 </div>
 
+<!-- Importaciones recientes del fundo (revisar / revertir) -->
+<div class="row" id="panel_recientes" style="display:none;">
+    <div class="col-md-12">
+        <div class="box box-warning">
+            <div class="box-header with-border">
+                <h3 class="box-title"><i class="fa fa-history" style="color:#F39C12;"></i> Importaciones recientes</h3>
+                <span class="pull-right" style="font-size:12px;color:#6B7480;">
+                    Revise lo cargado o revierta una importación para corregir el archivo e intentarlo de nuevo.
+                </span>
+            </div>
+            <div class="box-body" style="max-height:240px;overflow-y:auto;">
+                <table class="table table-condensed table-hover" style="font-size:12px;">
+                    <thead>
+                        <tr style="background:#F4F6F8;">
+                            <th style="width:130px;">Fecha</th>
+                            <th>Archivo</th>
+                            <th style="width:120px;">Usuario</th>
+                            <th style="width:70px;">Filas</th>
+                            <th style="width:90px;">Importados</th>
+                            <th style="width:70px;">Errores</th>
+                            <th style="width:100px;">Estado</th>
+                            <th style="width:120px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="lista_recientes"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Zona de resultados (oculta hasta validar) -->
 <div id="zona_resultados" style="display:none;">
 
@@ -230,6 +271,81 @@ ValidaSession("../login");
 
 </div><!-- /zona_resultados -->
 
+<!-- Revisión de la importación confirmada -->
+<div id="zona_revision" style="display:none;">
+
+    <div class="row">
+        <div class="col-md-12">
+            <div class="box box-primary">
+                <div class="box-header with-border">
+                    <h3 class="box-title"><i class="fa fa-clipboard-list"></i> Revisión de la importación</h3>
+                </div>
+                <div class="box-body">
+                    <div class="row text-center">
+                        <div class="col-md-6">
+                            <div style="background:#E8F5EC;padding:15px;border-radius:8px;">
+                                <div style="font-size:32px;font-weight:700;color:#22B34E;" id="rev_insertados">0</div>
+                                <div style="color:#2C3440;font-weight:600;">Animales importados</div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div style="background:#FDECEA;padding:15px;border-radius:8px;">
+                                <div style="font-size:32px;font-weight:700;color:#E74C3C;" id="rev_fallidas">0</div>
+                                <div style="color:#2C3440;font-weight:600;">Filas con error</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="rev_aviso" style="display:none;margin-top:15px;padding:12px;background:#FFF3CD;border-left:4px solid #F39C12;border-radius:4px;color:#856404;"></div>
+
+                    <div id="rev_panel_animales" style="display:none;margin-top:15px;">
+                        <h4 style="font-size:14px;font-weight:700;color:#2C3440;">Animales cargados</h4>
+                        <div style="max-height:300px;overflow-y:auto;">
+                            <table class="table table-condensed table-hover" style="font-size:12px;">
+                                <thead>
+                                    <tr style="background:#F4F6F8;">
+                                        <th style="width:60px;">Fila</th>
+                                        <th>Código</th>
+                                        <th>Nombre</th>
+                                        <th>Nro Arete</th>
+                                        <th>Sexo</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rev_lista_animales"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div id="rev_panel_errores" style="display:none;margin-top:15px;">
+                        <h4 style="font-size:14px;font-weight:700;color:#C0392B;">Filas que no se importaron</h4>
+                        <div style="max-height:200px;overflow-y:auto;">
+                            <table class="table table-condensed" style="font-size:12px;">
+                                <thead>
+                                    <tr style="background:#F4F6F8;">
+                                        <th>Problema</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rev_lista_errores"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-12 text-center" style="margin-top:10px;margin-bottom:30px;">
+            <button id="btn_revertir_imp" class="btn btn-danger btn-lg" style="margin-right:10px;">
+                <i class="fa fa-undo"></i> Revertir importación
+            </button>
+            <button id="btn_finalizar_imp" class="btn btn-success btn-lg">
+                <i class="fa fa-check"></i> Confirmar y ver animales
+            </button>
+        </div>
+    </div>
+
+</div><!-- /zona_revision -->
+
 <style>
     #drop_zone:hover,
     #drop_zone.hover {
@@ -308,6 +424,9 @@ ValidaSession("../login");
     }
 </style>
 
+<link rel="stylesheet" href="../../plugins/confirma/jquery-confirm.min.css" type="text/css" />
+<script type="text/javascript" src="../../plugins/confirma/jquery-confirm.min.js"></script>
+
 <script type="text/javascript">
     /* ============================================================
    IMPORTADOR DE ANIMALES - FRONTEND
@@ -315,6 +434,8 @@ ValidaSession("../login");
 
     var archivo_actual = null;
     var resultado_val = null; /* respuesta cruda del endpoint validar */
+    var ultima_importacion_id = 0;
+    var ultima_importacion_animales = 0;
     var decisiones_usuario = {}; /* {fila_campo: {tipo, id, nombre}} */
 
     /* ============================================================
@@ -471,6 +592,8 @@ ValidaSession("../login");
     function renderizarResultado(datos) {
         decisiones_usuario = {};
         $('#zona_resultados').show();
+        $('#zona_revision').hide();
+        $('#panel_recientes').hide();
         $('#zona_carga').hide();
 
         /* Resumen */
@@ -766,7 +889,7 @@ ValidaSession("../login");
 
         $.confirm({
             title: '¿Confirmar importación?',
-            content: 'Se van a importar <strong>' + filas_payload.length + '</strong> animales al sistema.<br><br>Esta acción no se puede deshacer.',
+            content: 'Se van a importar <strong>' + filas_payload.length + '</strong> animales al sistema.<br><br>Al terminar podrá revisar lo cargado y, si hay fallos, revertir la importación para intentarlo de nuevo.',
             confirmButton: 'Sí, importar',
             cancelButton: 'Cancelar',
             confirmButtonClass: 'btn-success',
@@ -783,7 +906,8 @@ ValidaSession("../login");
 
         $.post('../../controllers/mimportador_controller.php', {
                 action: 'confirmar',
-                filas: JSON.stringify(filas_payload)
+                filas: JSON.stringify(filas_payload),
+                archivo: (archivo_actual && archivo_actual.name) ? archivo_actual.name : ''
             },
             function(resp) {
                 var datos;
@@ -802,33 +926,12 @@ ValidaSession("../login");
                 }
 
                 if (datos.ok && datos.resultado) {
-                    var r = datos.resultado;
-                    var msg = '<div style="text-align:left;">' +
-                        '<p><strong>✅ Insertados:</strong> ' + r.insertados + '</p>';
-                    if (r.errores && r.errores.length > 0) {
-                        msg += '<p><strong>⚠️ No insertados:</strong> ' + r.errores.length + '</p>';
-                        msg += '<ul style="max-height:150px;overflow-y:auto;font-size:12px;">';
-                        $.each(r.errores, function(i, e) {
-                            msg += '<li>' + escapar(e) + '</li>';
-                        });
-                        msg += '</ul>';
-                    }
-                    msg += '</div>';
-
-                    $.alert({
-                        title: '¡Importación finalizada!',
-                        content: msg,
-                        confirmButton: 'Ver animales',
-                        confirmButtonClass: 'btn-success',
-                        onClose: function() {
-                            window.location.href = '../animales/';
-                        }
-                    });
+                    mostrarRevision(datos.resultado);
                 } else {
                     btn.prop('disabled', false).html('<i class="fa fa-save"></i> Confirmar importación');
                     $.alert({
                         title: 'Error al importar',
-                        content: (datos.error || 'Error desconocido'),
+                        content: escapar(datos.error || 'Error desconocido'),
                         confirmButton: 'OK',
                         confirmButtonClass: 'btn-danger'
                     });
@@ -845,6 +948,218 @@ ValidaSession("../login");
             });
         });
     }
+
+    /* ============================================================
+       REVISIÓN DE LA IMPORTACIÓN (confirmar o revertir)
+       ============================================================ */
+    function mostrarRevision(r) {
+        var animales = r.animales || [];
+        var errores = r.errores || [];
+
+        ultima_importacion_id = parseInt(r.importacion_id, 10) || 0;
+        ultima_importacion_animales = animales.length || parseInt(r.insertados, 10) || 0;
+
+        $('#zona_carga').hide();
+        $('#zona_resultados').hide();
+        $('#panel_recientes').hide();
+        $('#zona_revision').show();
+
+        $('#rev_insertados').text(ultima_importacion_animales);
+        $('#rev_fallidas').text(errores.length);
+
+        if (errores.length > 0) {
+            $('#rev_aviso').html(
+                '<i class="fa fa-info-circle"></i> Hubo ' + errores.length +
+                ' fila(s) con error. Si desea corregir el archivo y volver a intentarlo, ' +
+                'use <strong>Revertir importación</strong>: se darán de baja los animales recién cargados.'
+            ).show();
+        } else if (ultima_importacion_animales === 0) {
+            $('#rev_aviso').html('<i class="fa fa-info-circle"></i> No se importó ningún animal.').show();
+        } else {
+            $('#rev_aviso').hide();
+        }
+
+        if (animales.length > 0) {
+            var html = '';
+            $.each(animales, function(i, a) {
+                html += '<tr>' +
+                    '<td>' + escapar(a.fila !== undefined ? a.fila : '') + '</td>' +
+                    '<td>' + escapar(a.codigo || '') + '</td>' +
+                    '<td>' + escapar(a.nombre || '') + '</td>' +
+                    '<td>' + escapar(a.nro_arete || '') + '</td>' +
+                    '<td>' + (Number(a.sexo) === 1 ? 'HEMBRA' : (Number(a.sexo) === 2 ? 'MACHO' : '')) + '</td>' +
+                    '</tr>';
+            });
+            $('#rev_lista_animales').html(html);
+            $('#rev_panel_animales').show();
+        } else {
+            $('#rev_panel_animales').hide();
+        }
+
+        if (errores.length > 0) {
+            var html2 = '';
+            $.each(errores, function(i, e) {
+                html2 += '<tr><td style="color:#C0392B;">' + escapar(e) + '</td></tr>';
+            });
+            $('#rev_lista_errores').html(html2);
+            $('#rev_panel_errores').show();
+        } else {
+            $('#rev_panel_errores').hide();
+        }
+
+        $('#btn_revertir_imp')
+            .prop('disabled', ultima_importacion_id <= 0)
+            .toggle(ultima_importacion_id > 0);
+
+        $('html, body').animate({ scrollTop: $('#zona_revision').offset().top - 20 }, 400);
+    }
+
+    $('#btn_finalizar_imp').click(function() {
+        window.location.href = '../animales/';
+    });
+
+    $('#btn_revertir_imp').click(function() {
+        if (!ultima_importacion_id) return;
+
+        $.confirm({
+            title: '¿Revertir la importación?',
+            content: 'Se van a dar de baja los <strong>' + ultima_importacion_animales +
+                '</strong> animales cargados en esta importación.<br><br>' +
+                'Después podrá corregir el archivo y volver a intentarlo.',
+            confirmButton: 'Sí, revertir',
+            cancelButton: 'No',
+            confirmButtonClass: 'btn-danger',
+            cancelButtonClass: 'btn-default',
+            confirm: function() {
+                revertirImportacion(ultima_importacion_id);
+            }
+        });
+    });
+
+    function revertirImportacion(id) {
+        $.post('../../controllers/mimportador_controller.php', {
+                action: 'revertir',
+                importacion_id: id
+            },
+            function(resp) {
+                var datos;
+                try {
+                    datos = JSON.parse(resp);
+                } catch (e) {
+                    console.error('JSON inválido:', resp.substring(0, 500));
+                    $.alert({
+                        title: 'Error al leer respuesta',
+                        content: 'Revisá la consola (F12).',
+                        confirmButton: 'OK',
+                        confirmButtonClass: 'btn-danger'
+                    });
+                    return;
+                }
+
+                if (datos.ok) {
+                    $.alert({
+                        title: 'Importación revertida',
+                        content: escapar(datos.msg || '') + '<br><br>Ya puede corregir el archivo y volver a intentarlo.',
+                        confirmButton: 'Volver a intentar',
+                        confirmButtonClass: 'btn-success',
+                        onClose: function() {
+                            window.location.reload();
+                        }
+                    });
+                } else {
+                    $.alert({
+                        title: 'No se pudo revertir',
+                        content: escapar(datos.msg || 'Error desconocido'),
+                        confirmButton: 'OK',
+                        confirmButtonClass: 'btn-danger'
+                    });
+                }
+            }, 'text'
+        ).fail(function(xhr) {
+            console.error('HTTP ' + xhr.status, xhr.responseText);
+            $.alert({
+                title: 'Error de conexión',
+                content: 'HTTP ' + xhr.status,
+                confirmButton: 'OK',
+                confirmButtonClass: 'btn-danger'
+            });
+        });
+    }
+
+    /* ============================================================
+       IMPORTACIONES RECIENTES DEL FUNDO
+       ============================================================ */
+    function cargarImportacionesRecientes() {
+        $.post('../../controllers/mimportador_controller.php', { action: 'importaciones' }, function(resp) {
+            var datos;
+            try {
+                datos = JSON.parse(resp);
+            } catch (e) {
+                return;
+            }
+            if (!datos.ok || !datos.importaciones || !datos.importaciones.length) {
+                $('#panel_recientes').hide();
+                return;
+            }
+
+            var html = '';
+            $.each(datos.importaciones, function(i, l) {
+                var estado = '<span style="color:#F39C12;font-weight:600;">En proceso</span>';
+                if (l.estado === 'importada') {
+                    estado = '<span style="color:#22B34E;font-weight:600;">Importada</span>';
+                } else if (l.estado === 'revertida') {
+                    estado = '<span style="color:#C0392B;font-weight:600;">Revertida</span>';
+                }
+
+                var accion = '';
+                if (l.puede_revertir) {
+                    accion = '<button type="button" class="btn btn-xs btn-danger btn-revertir-lote" ' +
+                        'data-id="' + l.id + '" data-animales="' + l.insertados + '">' +
+                        '<i class="fa fa-undo"></i> Revertir</button>';
+                } else if (l.revertida_fecha_txt) {
+                    accion = '<span style="font-size:11px;color:#6B7480;">' + escapar(l.revertida_fecha_txt) + '</span>';
+                }
+
+                html += '<tr>' +
+                    '<td>' + escapar(l.created_txt || '') + '</td>' +
+                    '<td>' + escapar(l.archivo || '—') + '</td>' +
+                    '<td>' + escapar(l.usuario || '') + '</td>' +
+                    '<td>' + l.total_filas + '</td>' +
+                    '<td>' + l.insertados + '</td>' +
+                    '<td>' + l.fallidas + '</td>' +
+                    '<td>' + estado + '</td>' +
+                    '<td>' + accion + '</td>' +
+                    '</tr>';
+            });
+
+            $('#lista_recientes').html(html);
+            $('#panel_recientes').show();
+        }, 'text');
+    }
+
+    $('#lista_recientes').on('click', '.btn-revertir-lote', function() {
+        var id = parseInt($(this).data('id'), 10) || 0;
+        var animales = parseInt($(this).data('animales'), 10) || 0;
+        if (!id) return;
+
+        $.confirm({
+            title: '¿Revertir esta importación?',
+            content: 'Se van a dar de baja los <strong>' + animales +
+                '</strong> animales de esa importación.<br><br>' +
+                'Después podrá corregir el archivo y volver a intentarlo.',
+            confirmButton: 'Sí, revertir',
+            cancelButton: 'No',
+            confirmButtonClass: 'btn-danger',
+            cancelButtonClass: 'btn-default',
+            confirm: function() {
+                revertirImportacion(id);
+            }
+        });
+    });
+
+    $(document).ready(function() {
+        cargarImportacionesRecientes();
+    });
 
     /* ============================================================
        CANCELAR

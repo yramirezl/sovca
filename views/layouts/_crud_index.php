@@ -143,6 +143,18 @@ $scrollYJs = is_null($crud['scrollY']) ? 'null' : "'" . addslashes($crud['scroll
         <div class="crud-toolbar">
             <div class="crud-toolbar__actions">
                 <?php foreach ($crud['showButtons'] as $btnKey): ?>
+                    <?php
+                    /* La importación masiva es solo del perfil administrador
+                       (roles 1 y 4) y únicamente en Modo Soporte, que es como
+                       el administrador entra al fundo de un productor. El
+                       controlador y la vista también lo exigen. */
+                    if ($btnKey === 'import' && (
+                        !in_array($crudRol, array(1, 4), true)
+                        || empty($_SESSION['supervisor_mode'])
+                    )) {
+                        continue;
+                    }
+                    ?>
                     <?php if (isset($buttonDefs[$btnKey])): $b = $buttonDefs[$btnKey]; ?>
                         <button id="<?php echo $b['id']; ?>" type="button"
                                 class="crud-btn <?php echo $b['class']; ?>"

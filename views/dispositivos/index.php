@@ -14,6 +14,13 @@ $es_admin_vista = in_array($rol_actual, [1, 4]);
 
 <link rel="stylesheet" href="../../plugins/confirma/jquery-confirm.min.css" type="text/css" />
 <link rel="stylesheet" href="../../css/crud-index.css?v=4" type="text/css" />
+<style>
+    #resumen-sync:disabled {
+        cursor: not-allowed;
+        opacity: .55;
+        box-shadow: none;
+    }
+</style>
 
 <div class="crud-page" data-theme="danger">
 
@@ -44,9 +51,9 @@ $es_admin_vista = in_array($rol_actual, [1, 4]);
                 <button id="recargar" type="button" class="crud-btn crud-btn--success">
                     <i class="fa fa-refresh"></i> <span>Recargar</span>
                 </button>
-                <a href="sincronizaciones.php" class="crud-btn crud-btn--info" style="text-decoration:none;">
-                    <i class="fa fa-exchange"></i> <span>Resumen de sync</span>
-                </a>
+                <button id="resumen-sync" type="button" class="crud-btn crud-btn--info" disabled>
+                    <i class="fa fa-exchange"></i> <span>Sync del usuario seleccionado</span>
+                </button>
                 <a href="historico.php" class="crud-btn crud-btn--ghost" style="text-decoration:none;">
                     <i class="fa fa-history"></i> <span>Ver histórico</span>
                 </a>
@@ -218,9 +225,23 @@ $(document).ready(function() {
     $('#tabla_dispositivos tbody').on('click', 'tr', function() {
         if ($(this).hasClass('selected')) {
             $(this).removeClass('selected');
+            $('#resumen-sync').prop('disabled', true);
         } else {
             tabla.$('tr.selected').removeClass('selected');
             $(this).addClass('selected');
+            var usuario = tabla.row(this).data();
+            $('#resumen-sync')
+                .prop('disabled', false)
+                .data('usuario-id', usuario.musuarios_id)
+                .find('span')
+                .text('Sync de ' + usuario.usuario_nombre);
+        }
+    });
+
+    $('#resumen-sync').on('click', function() {
+        var usuarioId = Number($(this).data('usuario-id')) || 0;
+        if (usuarioId > 0) {
+            window.location.href = 'sincronizaciones.php?musuarios_id=' + encodeURIComponent(usuarioId);
         }
     });
 

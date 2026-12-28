@@ -27,6 +27,9 @@ códigos de animal con prefijo `SOVCA-`.
   están registrados). Incluye la configuración SMTP y la migración de la base de datos.
 - [Análisis productivo por fundo](docs/analisis_productivo_fundos.md): señales de leche,
   peso y reproducción, detalle de animales, correo diario y resumen offline.
+- [Port de mejoras de BOVS (2026-12-28)](docs/port_mejoras_2026-12-28.md):
+  importador con revisión/reversión, renumeración de códigos demo y desvinculación
+  de dispositivos desde el detalle de sincronizaciones.
 - [Port de mejoras de BOVS (2026-12-10)](docs/port_mejoras_2026-12-10.md): tablero
   productivo, ciclo reproductivo/numeración de servicios y desplazador de gráficas.
 - [Port de mejoras de BOVS (2026-11-02)](docs/port_mejoras_2026-11-02.md): qué se trajo, qué

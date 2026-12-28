@@ -4,7 +4,7 @@ Pantalla del módulo **Dispositivos Conectados** que muestra qué hicieron los
 equipos offline: cuántas veces sincronizaron, cuántos registros subieron y
 **dónde falló** cada envío rechazado.
 
-- Pantalla: `views/dispositivos/sincronizaciones.php` (botón *Resumen de sync*
+- Pantalla: `views/dispositivos/sincronizaciones.php` (botón *Sync del usuario seleccionado*
   en `views/dispositivos/index.php`).
 - Acciones del controlador: `resumen_sync` y `detalle_sync` en
   `controllers/mdispositivos_controller.php`.
@@ -56,6 +56,12 @@ resumen y `detalle` (jsonb) con la lista de fallos:
    columna *Último fallo · dónde falló* (fecha + módulo + referencia + motivo).
 3. **Modal de detalle**: línea de tiempo de las últimas 300 peticiones del
    equipo, con contadores, duración y la lista de registros rechazados.
+4. **Desvincular**: cada equipo con vínculo activo muestra el botón
+   *Desvincular* en la tabla (con confirmación). La fila
+   `(equipo sin identificar)` agrupa logs viejos sin `dispositivo_id` y permite
+   desvincular los equipos activos de ese usuario.
+5. **Por usuario**: al seleccionar un usuario en Dispositivos conectados,
+   *Sync del usuario seleccionado* abre el resumen filtrado a sus equipos.
 
 Filtro opcional *Solo equipos con fallos*.
 

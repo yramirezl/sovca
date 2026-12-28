@@ -23,6 +23,11 @@
  *   · claves de catálogos propios del fundo (lote, potrero, raza,
  *     categoría, producto, presentación, período…) → se remapean con el
  *     offset de la tabla referenciada,
+ *   · `codigo_rgb_id_animal` → se RENUMERA con el estándar del fundo
+ *     destino (SOVCA-0<fundo>-0<n>), en sucesión desde 01; el mapa
+ *     código viejo → código nuevo se aplica también a las referencias
+ *     por código en servicios, nacimientos, leches, pesos, controles,
+ *     desincorporaciones y movimientos de rebaño,
  *   · `uuid_local` → se regenera (tiene índice ÚNICO),
  *   · `user_create`/`user_modify` → usuario oficial.
  *
@@ -36,6 +41,7 @@
  */
 
 require_once __DIR__ . '/password_policy.php';
+require_once __DIR__ . '/animal_codigo_helper.php';
 
 /* ---------------------------------------------------------------------
    CONEXIÓN A LA BASE OFICIAL
@@ -983,6 +989,9 @@ if (!function_exists('bovs_importar_procesos')) {
         $detalle = array();
         $idMapas = array();
         $referenciasGlobales = array();
+        $codigoMapas = array();
+        $mapaCodigosAnimales = array();
+        $ultimoNumeroAnimal = 0;
         try {
             $pdoDemo = bovs_demo_pdo();
             $pdoOfi  = bovs_oficial_pdo();
@@ -1100,6 +1109,45 @@ if (!function_exists('bovs_importar_procesos')) {
                     continue;
                 }
 
+                /* Los animales de la demo se renumeran con el estándar del
+                   fundo destino. Primero los activos, ordenados por su código
+                   original, y después los dados de baja, para que las fichas
+                   visibles queden en sucesión 01..M. */
+                if ($tabla === 'manimales') {
+                    usort($filas, function ($a, $b) {
+                        $activoA = (isset($a['status']) && (int) $a['status'] === 1) ? 0 : 1;
+                        $activoB = (isset($b['status']) && (int) $b['status'] === 1) ? 0 : 1;
+                        if ($activoA !== $activoB) {
+                            return $activoA <=> $activoB;
+                        }
+                        $codA = trim((string) (isset($a['codigo_rgb_id_animal']) ? $a['codigo_rgb_id_animal'] : ''));
+                        $codB = trim((string) (isset($b['codigo_rgb_id_animal']) ? $b['codigo_rgb_id_animal'] : ''));
+                        $numA = preg_match('/-0*(\d+)$/', $codA, $mA) ? (int) $mA[1] : PHP_INT_MAX;
+                        $numB = preg_match('/-0*(\d+)$/', $codB, $mB) ? (int) $mB[1] : PHP_INT_MAX;
+                        if ($numA !== $numB) {
+                            return $numA <=> $numB;
+                        }
+                        return ((int) $a['id']) <=> ((int) $b['id']);
+                    });
+
+                    $secuencia = 0;
+                    $mapaCodigosAnimales = array();
+                    foreach ($filas as $filaAnimal) {
+                        $secuencia++;
+                        $codigoNuevo = bovs_codigo_animal_formatear($fundoDestino, $secuencia);
+                        $mapaCodigosAnimales[(int) $filaAnimal['id']] = $codigoNuevo;
+
+                        $codigoViejo = trim((string) (isset($filaAnimal['codigo_rgb_id_animal']) ? $filaAnimal['codigo_rgb_id_animal'] : ''));
+                        if ($codigoViejo !== '') {
+                            if (isset($codigoMapas[$codigoViejo]) && $codigoMapas[$codigoViejo] !== $codigoNuevo) {
+                                throw new RuntimeException('La cuenta demo tiene códigos de animal duplicados: ' . $codigoViejo . '. No se importó ningún dato.');
+                            }
+                            $codigoMapas[$codigoViejo] = $codigoNuevo;
+                        }
+                    }
+                    $ultimoNumeroAnimal = $secuencia;
+                }
+
                 foreach ($filas as $fila) {
                     $idMapas[$tabla][(int) $fila['id']] = (int) $fila['id'] + $offset;
                 }
@@ -1115,6 +1163,11 @@ if (!function_exists('bovs_importar_procesos')) {
 
                 foreach ($filas as $fila) {
                     $valores = array();
+                    $nuevoCodigoAnimal = null;
+                    if ($tabla === 'manimales') {
+                        $filaId = (int) $fila['id'];
+                        $nuevoCodigoAnimal = isset($mapaCodigosAnimales[$filaId]) ? $mapaCodigosAnimales[$filaId] : null;
+                    }
 
                     foreach ($columnasInsert as $col) {
                         $valor = isset($fila[$col]) ? $fila[$col] : null;
@@ -1123,6 +1176,10 @@ if (!function_exists('bovs_importar_procesos')) {
                             $valor = (int) $valor + $offset;
                         } elseif ($col === 'mfundos_id') {
                             $valor = $fundoDestino;
+                        } elseif ($tabla === 'manimales' && $col === 'codigo_rgb_id_animal' && $nuevoCodigoAnimal !== null) {
+                            $valor = $nuevoCodigoAnimal;
+                        } elseif (is_string($valor) && trim($valor) !== '' && isset($codigoMapas[trim($valor)])) {
+                            $valor = $codigoMapas[trim($valor)];
                         } elseif (isset($remaps[$col])) {
                             $ref = $remaps[$col];
                             if ($valor !== null && (int) $valor > 0) {
@@ -1176,13 +1233,32 @@ if (!function_exists('bovs_importar_procesos')) {
                 }
 
                 $detalle[$tabla] = $insertadas;
+
+                /* El contador del fundo queda por encima de los códigos
+                   reasignados para que las próximas altas sigan la sucesión. */
+                if ($tabla === 'manimales' && $ultimoNumeroAnimal > 0) {
+                    $stContador = $pdoOfi->prepare(
+                        "INSERT INTO public.manimalxfundos_contador (mfundos_id, ultimo_numero_asignado, updated)
+                         VALUES (?, ?, NOW())
+                         ON CONFLICT (mfundos_id) DO UPDATE
+                            SET ultimo_numero_asignado = GREATEST(
+                                    public.manimalxfundos_contador.ultimo_numero_asignado,
+                                    EXCLUDED.ultimo_numero_asignado
+                                ),
+                                updated = NOW()"
+                    );
+                    $stContador->execute(array($fundoDestino, $ultimoNumeroAnimal));
+                }
             }
 
             /* --- Secuencias al día ------------------------------------ */
             $tablasSecuenciaSQL = implode(', ', array_map(function ($tabla) {
                 return "'" . str_replace("'", "''", $tabla) . "'";
             }, $tablasImportar));
-            $pdoOfi->exec(<<<SQL
+            /* nowdoc: en heredoc el '\1' de regexp_replace se interpreta
+               como escape octal de PHP y la expresión deja de coincidir,
+               con lo que el ajuste de secuencias no hacía nada. */
+            $sqlSecuencias = <<<'SQL'
 DO $$
 DECLARE
     r record;
@@ -1193,7 +1269,7 @@ BEGIN
           FROM information_schema.columns c
          WHERE c.table_schema = 'public'
            AND c.column_default LIKE 'nextval(%'
-           AND c.table_name IN ($tablasSecuenciaSQL)
+           AND c.table_name IN (__TABLAS__)
     LOOP
         seq := regexp_replace(r.column_default, '^nextval\(''([^'']+)''.*$', '\1');
         IF seq <> '' AND to_regclass(seq) IS NOT NULL THEN
@@ -1204,8 +1280,8 @@ BEGIN
         END IF;
     END LOOP;
 END $$;
-SQL
-            );
+SQL;
+            $pdoOfi->exec(str_replace('__TABLAS__', $tablasSecuenciaSQL, $sqlSecuencias));
 
             $pdoDemo->commit();
             $pdoOfi->commit();

@@ -6,6 +6,7 @@ date_default_timezone_set('America/Caracas');
 
 @$action = ($_POST['action']);
 @$dispositivo_id = ($_POST['dispositivo_id']);
+@$musuarios_destino = isset($_POST['musuarios_id']) ? (int) $_POST['musuarios_id'] : 0;
 @$filtro = isset($_POST['filtro']) ? $_POST['filtro'] : 'activos'; // activos | historico
 
 switch ($action) {
@@ -205,8 +206,10 @@ switch ($action) {
             die();
         }
 
-        if (empty($dispositivo_id)) {
-            echo json_encode(array('resultado' => 'error', 'mensaje' => 'Debe indicar el dispositivo a desvincular.'));
+        $dispositivo_id = trim((string) $dispositivo_id);
+
+        if ($dispositivo_id === '' && $musuarios_destino <= 0) {
+            echo json_encode(array('resultado' => 'error', 'mensaje' => 'Debe indicar el dispositivo o el usuario a desvincular.'));
             die();
         }
 
@@ -214,12 +217,24 @@ switch ($action) {
         // desvinculan TODAS las que el usuario actual puede administrar
         // (las propias, todas si es admin, o las de su fundo si es productor),
         // porque dejar la mitad activas sería un estado inconsistente.
-        $filas_dispositivo = UsuarioDispositivoOffline::all(array(
-            'conditions' => array('dispositivo_id = ? AND status = 1', $dispositivo_id)
-        ));
+        //
+        // Las filas «sin identificar» del resumen no tienen dispositivo_id:
+        // se desvinculan los equipos activos de ese usuario (los que el
+        // usuario actual pueda administrar).
+        if ($dispositivo_id === '') {
+            $filas_dispositivo = UsuarioDispositivoOffline::all(array(
+                'conditions' => array('musuarios_id = ? AND status = 1', $musuarios_destino)
+            ));
+            $mensaje_no_encontrado = 'El usuario no tiene dispositivos activos para desvincular.';
+        } else {
+            $filas_dispositivo = UsuarioDispositivoOffline::all(array(
+                'conditions' => array('dispositivo_id = ? AND status = 1', $dispositivo_id)
+            ));
+            $mensaje_no_encontrado = 'El dispositivo no existe o ya está desvinculado.';
+        }
 
         if (!$filas_dispositivo) {
-            echo json_encode(array('resultado' => 'error', 'mensaje' => 'El dispositivo no existe o ya está desvinculado.'));
+            echo json_encode(array('resultado' => 'error', 'mensaje' => $mensaje_no_encontrado));
             die();
         }
 
@@ -251,7 +266,15 @@ switch ($action) {
             die();
         }
 
-        $mensaje = 'Dispositivo desvinculado exitosamente';
+        if ($dispositivo_id === '') {
+            $mensaje = ($procesados > 1)
+                ? ('Se desvincularon ' . $procesados . ' equipos activos del usuario exitosamente')
+                : 'Equipo activo del usuario desvinculado exitosamente';
+        } else {
+            $mensaje = ($procesados > 1)
+                ? ('Se desvincularon ' . $procesados . ' vínculos de dispositivo exitosamente')
+                : 'Dispositivo desvinculado exitosamente';
+        }
         if (count($fundos_afectados) > 1) {
             $mensaje .= ' en sus ' . count($fundos_afectados) . ' fundos';
         }
@@ -292,9 +315,14 @@ switch ($action) {
         $es_admin = in_array($rol, array(1, 4));
         $dias = isset($_POST['dias']) ? (int) $_POST['dias'] : 30;
         $solo_fallos = (isset($_POST['solo_fallos']) && $_POST['solo_fallos'] === '1');
+        $musuario_filtro = isset($_POST['musuarios_id']) ? (int) $_POST['musuarios_id'] : 0;
 
         $condiciones = array();
         $parametros = array();
+        if ($musuario_filtro > 0) {
+            $condiciones[] = 'l.musuarios_id = ?';
+            $parametros[] = $musuario_filtro;
+        }
         if (!$es_admin) {
             $condiciones[] = 'l.mfundos_id = ?';
             $parametros[] = $mfundos_id;
@@ -353,6 +381,7 @@ switch ($action) {
         require_once __DIR__ . '/../api/lib/SyncLogger.php';
 
         $cacheUsuarios = array();
+        $usuario_filtro_nombre = null;
         $filas = array();
         $totales = array('eventos' => 0, 'fallos' => 0, 'items_error' => 0, 'conflictos' => 0, 'equipos' => 0, 'equipos_con_fallo' => 0);
 
@@ -380,6 +409,9 @@ switch ($action) {
                 } catch (\ActiveRecord\RecordNotFound $e) {
                     $cacheUsuarios[$uid] = null;
                 }
+            }
+            if ($uid === $musuario_filtro && $cacheUsuarios[$uid]) {
+                $usuario_filtro_nombre = $cacheUsuarios[$uid];
             }
 
             $fallos = (int) $r['parcial'] + (int) $r['error'];
@@ -449,12 +481,61 @@ switch ($action) {
             );
         }
 
+        /* -------------------------------------------------------------
+         * VÍNCULO ACTIVO: el log de sincronizaciones también muestra
+         * equipos históricos o ya desvinculados. Solo se ofrece la
+         * acción de desvincular si el equipo sigue activo en
+         * usuario_dispositivo_offline (y el usuario puede gestionarlo).
+         * ------------------------------------------------------------- */
+        $vinculos_activos = array();
+        $usuarios_con_vinculo = array();
+        try {
+            $cond_v = array('status = 1');
+            $param_v = array();
+            if (!$es_admin) {
+                $cond_v[] = 'mfundos_id = ?';
+                $param_v[] = $mfundos_id;
+            }
+            $st_v = \Musuario::connection()->query(
+                'SELECT dispositivo_id::text AS dispositivo_id, musuarios_id
+                   FROM usuario_dispositivo_offline
+                  WHERE ' . implode(' AND ', $cond_v),
+                $param_v
+            );
+            foreach ($st_v->fetchAll() as $rv) {
+                $uid_v = (int) $rv['musuarios_id'];
+                $vinculos_activos[$rv['dispositivo_id'] . '|' . $uid_v] = true;
+                $usuarios_con_vinculo[$uid_v] = true;
+            }
+        } catch (\Throwable $e) {
+            // Si la tabla no está disponible, no se ofrece desvincular.
+        }
+
+        $puede_gestionar = in_array($rol, array(1, 2, 4), true);
+        foreach ($filas as &$fila_sync) {
+            $uid_sync = (int) $fila_sync['musuarios_id'];
+            $clave_v = $fila_sync['dispositivo_id'] !== ''
+                ? ($fila_sync['dispositivo_id'] . '|' . $uid_sync)
+                : '';
+
+            $fila_sync['vinculo_activo'] = ($clave_v !== '' && isset($vinculos_activos[$clave_v]));
+            // Las filas sin dispositivo_id (equipos sin identificar) permiten
+            // desvincular los equipos activos del usuario en el ámbito visible.
+            $fila_sync['desvinculacion_por_usuario'] = ($clave_v === '');
+            $fila_sync['puede_desvincular'] = $puede_gestionar && (
+                $fila_sync['vinculo_activo']
+                || ($clave_v === '' && isset($usuarios_con_vinculo[$uid_sync]))
+            );
+        }
+        unset($fila_sync);
+
         echo json_encode(array(
             'resultado'    => 'ok',
             'dispositivos' => $filas,
             'totales'      => $totales,
             'es_admin'     => $es_admin,
             'dias'         => $dias,
+            'usuario_filtro_nombre' => $usuario_filtro_nombre,
         ));
         break;
 
