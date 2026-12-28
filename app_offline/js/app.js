@@ -2,6 +2,10 @@
 
 const el = (id) => document.getElementById(id);
 let edicionAnimalUuid = null;
+// Foto asociada al formulario de animal (se guarda en la cola de fotos
+// cuando el animal ya tiene uuid_local) y foto actual al editar.
+let fotoAnimalFormularioNueva = null;
+let fotoAnimalFormularioActual = { url: null, propia: false };
 let edicionControlSanitarioUuid = null;
 let productosControlSanitario = [];
 let edicionControlLoteUuid = null;
@@ -5245,6 +5249,115 @@ function programarValidacionLocalArete() {
   temporizadorValidacionArete = setTimeout(validarAreteIngresado, 300);
 }
 
+function liberarFotoAnimalActual() {
+  if (fotoAnimalFormularioActual.url && fotoAnimalFormularioActual.propia) {
+    try { URL.revokeObjectURL(fotoAnimalFormularioActual.url); } catch (e) { /* nada */ }
+  }
+  fotoAnimalFormularioActual = { url: null, propia: false };
+}
+
+function pintarFotoAnimalFormulario() {
+  const imagen = el('foto-animal-imagen');
+  const vacio = el('foto-animal-vacio');
+  const quitar = el('boton-foto-quitar');
+  if (!imagen || !vacio) return;
+
+  const url = fotoAnimalFormularioNueva || fotoAnimalFormularioActual.url;
+  if (url) {
+    imagen.src = url;
+    imagen.classList.remove('oculto');
+    vacio.classList.add('oculto');
+  } else {
+    imagen.removeAttribute('src');
+    imagen.classList.add('oculto');
+    vacio.classList.remove('oculto');
+  }
+  if (quitar) quitar.classList.toggle('oculto', !fotoAnimalFormularioNueva);
+}
+
+async function reiniciarFotoAnimalFormulario(animal = null) {
+  fotoAnimalFormularioNueva = null;
+  liberarFotoAnimalActual();
+  const estado = el('foto-animal-estado');
+  if (estado) estado.textContent = '';
+
+  if (animal && typeof Fotos !== 'undefined' && animal.codigo_rgb_id_animal) {
+    try {
+      const foto = await Fotos.urlDe(animal);
+      fotoAnimalFormularioActual = { url: foto.url, propia: foto.propia };
+      if (estado && foto.url) estado.textContent = 'Foto actual. Podés reemplazarla.';
+    } catch (e) { /* sin foto */ }
+  }
+  pintarFotoAnimalFormulario();
+}
+
+function limpiarFotoAnimalFormulario() {
+  fotoAnimalFormularioNueva = null;
+  liberarFotoAnimalActual();
+  pintarFotoAnimalFormulario();
+  const estado = el('foto-animal-estado');
+  if (estado) estado.textContent = '';
+}
+
+async function elegirFotoAnimalFormulario(desdeCamara) {
+  if (typeof Fotos === 'undefined') return;
+
+  // El selector se abre antes de cualquier otro await para conservar el
+  // gesto del usuario (iOS Safari exige que el click sea síncrono).
+  const archivo = await Fotos.elegirArchivo(desdeCamara);
+  if (!archivo) return;
+
+  mostrarToast('Preparando la foto…');
+
+  let dataUri = null;
+  try {
+    dataUri = await Fotos.comprimirArchivo(archivo);
+  } catch (error) {
+    mostrarToast(error.message || 'No se pudo preparar la foto.', 'error');
+    return;
+  }
+  if (!dataUri) {
+    mostrarToast('No se pudo leer esa imagen. Prueba con otra foto.', 'error');
+    return;
+  }
+
+  fotoAnimalFormularioNueva = dataUri;
+  pintarFotoAnimalFormulario();
+  const estado = el('foto-animal-estado');
+  if (estado) estado.textContent = 'Foto lista para guardar con el animal.';
+}
+
+function quitarFotoAnimalFormulario() {
+  fotoAnimalFormularioNueva = null;
+  pintarFotoAnimalFormulario();
+  const estado = el('foto-animal-estado');
+  if (estado) estado.textContent = fotoAnimalFormularioActual.url ? 'Foto actual. Podés reemplazarla.' : '';
+}
+
+async function guardarFotoAnimalFormulario(animal) {
+  if (!fotoAnimalFormularioNueva || !animal || !animal.uuid_local || typeof Fotos === 'undefined') return;
+
+  const dataUri = fotoAnimalFormularioNueva;
+  try {
+    await Fotos.guardarPendiente(animal.uuid_local, dataUri, animal.codigo_rgb_id_animal);
+  } catch (error) {
+    mostrarToast('El animal se guardó, pero la foto no se pudo guardar en el equipo.', 'error');
+    return;
+  }
+  fotoAnimalFormularioNueva = null;
+
+  const sesion = await Db.obtenerSesion().catch(() => null);
+  if (!sesion || !navigator.onLine || sesion.modo_offline === 'consulta') return;
+  try {
+    const resultado = await Fotos.enviarPendientes(sesion);
+    if (resultado.subidas) mostrarToast('Foto subida al servidor.');
+    else if (resultado.fallidas) mostrarToast('La foto quedó pendiente para la próxima sincronización.', 'error');
+    else mostrarToast('La foto se subirá cuando el animal tenga código definitivo.');
+  } catch (error) {
+    mostrarToast('La foto quedó pendiente para la próxima sincronización.', 'error');
+  }
+}
+
 async function alternarFormulario(mostrar) {
   el('form-animal-contenedor').classList.toggle('oculto', !mostrar);
   reiniciarValidacionArete();
@@ -5255,6 +5368,7 @@ async function alternarFormulario(mostrar) {
       el('form-animal-titulo').textContent = 'Nuevo animal';
       el('form-animal-codigo').classList.add('oculto');
       el('campo-arete').disabled = false;
+      await reiniciarFotoAnimalFormulario();
     }
     await poblarSelectsCatalogos();
     snapshotsFormulario['form-animal'] = capturarSnapshotFormulario('form-animal');
@@ -5265,6 +5379,7 @@ async function alternarFormulario(mostrar) {
     el('form-animal-codigo').classList.add('oculto');
     el('campo-codigo-ternero').value = '';
     el('campo-arete').disabled = false;
+    limpiarFotoAnimalFormulario();
     restaurarFormularioASuLugar('form-animal-contenedor', 'form-animal-anchor');
   }
 }
@@ -6463,6 +6578,7 @@ async function abrirEdicionAnimal(uuidLocal, tarjetaEl) {
   el('campo-observaciones').value = registro.observaciones || '';
   el('form-animal-mensaje').textContent = '';
   await alternarFormulario(true);
+  await reiniciarFotoAnimalFormulario(registro);
   el('campo-estatus').value = String(registro.estatus_animal || 1);
   el('campo-servicio').value = registro.servicio ? String(registro.servicio) : '';
   el('campo-categoria-ingreso').value = registro.categoria_ingreso_id ? String(registro.categoria_ingreso_id) : '';
@@ -6721,10 +6837,12 @@ async function manejarGuardarAnimal(evento) {
   if (!validacionArete.valido || validacionArete.arete !== datosFormulario.nro_arete) return;
 
   let animalCreado = null;
+  let animalGuardado = null;
   if (edicionAnimalUuid) {
-    await Animales.editar(sesion, edicionAnimalUuid, datosFormulario);
+    animalGuardado = await Animales.editar(sesion, edicionAnimalUuid, datosFormulario);
   } else {
     animalCreado = await Animales.crear(sesion, datosFormulario, { sincronizar: !nacimientoFichaUuid });
+    animalGuardado = animalCreado;
   }
 
   if (nacimientoFichaUuid && animalCreado) {
@@ -6747,6 +6865,7 @@ async function manejarGuardarAnimal(evento) {
         : 'Animal guardado'
   );
 
+  await guardarFotoAnimalFormulario(animalGuardado);
   alternarFormulario(false);
   await renderizarLista();
   await poblarSelectAnimalesControlSanitario();
@@ -9566,6 +9685,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
   el('boton-cancelar-form').addEventListener('click', manejarCancelarFormularioAnimal); el('form-animal').addEventListener('submit', conGuardiaDeEnvio('form-animal', manejarGuardarAnimal));
+  el('boton-foto-camara')?.addEventListener('click', () => elegirFotoAnimalFormulario(true));
+  el('boton-foto-galeria')?.addEventListener('click', () => elegirFotoAnimalFormulario(false));
+  el('boton-foto-quitar')?.addEventListener('click', quitarFotoAnimalFormulario);
   el('campo-arete').addEventListener('input', programarValidacionLocalArete);
   el('campo-arete').addEventListener('blur', () => {
     /* Formato canónico (mayúsculas, guiones, máx. 15) antes de validar. */

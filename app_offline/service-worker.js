@@ -5,7 +5,7 @@
 // (../api/...) NUNCA se cachean aquí — esas las gestiona sync.js contra
 // IndexedDB, que es donde vive la verdad de los datos offline.
 
-const VERSION_CACHE = 'sovca-shell-v9'; // v9: tablero productivo, ciclo/servicio y desplazador de gráficas (2026-12-10)
+const VERSION_CACHE = 'sovca-shell-v10'; // v10: foto del animal al registrar (cámara o galería)
 
 const ARCHIVOS_SHELL = [
   './',

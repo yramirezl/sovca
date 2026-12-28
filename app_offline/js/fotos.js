@@ -32,6 +32,44 @@ const Fotos = {
   DESCARGAS_POR_SYNC: 10,
 
   /* ------------------------------------------------------------------
+     Elegir archivo (cámara o galería)
+     ------------------------------------------------------------------ */
+
+  /**
+   * Abre el selector de archivos y devuelve el File elegido (o null si
+   * se cancela). Se separa en dos caminos a propósito: con
+   * capture="environment" el celular abre la cámara directo y no deja
+   * ver la galería; sin capture, el navegador ofrece la galería y la
+   * cámara. Por eso la UI pregunta cuál de los dos quiere.
+   */
+  elegirArchivo(desdeCamara = false) {
+    return new Promise((resolve) => {
+      const selector = document.createElement('input');
+      selector.type = 'file';
+      selector.accept = 'image/*';
+      if (desdeCamara) selector.setAttribute('capture', 'environment');
+      selector.style.display = 'none';
+
+      let resuelto = false;
+      const finalizar = (archivo) => {
+        if (resuelto) return;
+        resuelto = true;
+        selector.removeEventListener('change', alCambiar);
+        selector.removeEventListener('cancel', alCancelar);
+        if (selector.parentNode) selector.parentNode.removeChild(selector);
+        resolve(archivo || null);
+      };
+      const alCambiar = () => finalizar(selector.files && selector.files[0]);
+      const alCancelar = () => finalizar(null);
+
+      selector.addEventListener('change', alCambiar);
+      selector.addEventListener('cancel', alCancelar);
+      document.body.appendChild(selector);
+      selector.click();
+    });
+  },
+
+  /* ------------------------------------------------------------------
      Comprimir en el equipo
      ------------------------------------------------------------------ */
 

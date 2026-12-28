@@ -2633,6 +2633,12 @@ textarea:focus-visible {
   color: #6B6455;
 }
 
+.ficha-foto__botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .ficha-foto__boton {
   display: inline-flex;
   align-items: center;
@@ -2655,6 +2661,68 @@ textarea:focus-visible {
 
 .ficha-foto__boton:active {
   background: #EFE8D7;
+}
+
+/* Foto en el formulario de registro/edición del animal. */
+.foto-animal-campo__cuerpo {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.foto-animal-campo__marco {
+  flex: 0 0 auto;
+  width: 84px;
+  height: 84px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #EFE8D7;
+  border: 1px solid #E6DECB;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.foto-animal-campo__imagen {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.foto-animal-campo__vacio {
+  font-family: ui-monospace, "Roboto Mono", "SFMono-Regular", Consolas, monospace;
+  font-size: 30px;
+  font-weight: 700;
+  color: #B6AC93;
+}
+
+.foto-animal-campo__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.foto-animal-campo__quitar {
+  border: none;
+  background: none;
+  padding: 8px 4px;
+  color: #B42318;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.foto-animal-campo__estado {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #6B6455;
 }
 
 @media (max-width: 430px) {

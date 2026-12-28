@@ -1,6 +1,14 @@
 {
-  "actual": "1.00051",
+  "actual": "1.00052",
   "versiones": [
+    {
+      "version": "1.00052",
+      "fecha": "2026-12-28",
+      "notas": [
+        "Registro de animales offline: la ficha se puede crear con la foto del animal, tomada con la cámara o elegida de la galería.",
+        "Ficha animal offline: la foto se puede tomar con la cámara o elegir de la galería; antes el botón abría solo la cámara."
+      ]
+    },
     {
       "version": "1.00051",
       "fecha": "2026-12-10",

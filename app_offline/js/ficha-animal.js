@@ -62,10 +62,11 @@ const FichaAnimal = {
     const grupos = el('modal-detalle-registro-grupos');
     grupos.innerHTML = this.html(animal, datos);
 
-    const botonFoto = grupos.querySelector('[data-foto-animal]');
-    if (botonFoto) {
-      botonFoto.addEventListener('click', () => this.elegirFoto(animal.uuid_local));
-    }
+    grupos.querySelectorAll('[data-foto-animal]').forEach((botonFoto) => {
+      botonFoto.addEventListener('click', () => (
+        this.elegirFoto(animal.uuid_local, botonFoto.dataset.fotoOrigen === 'camara')
+      ));
+    });
 
     // Foto que no se puede cargar (archivo ausente en el servidor): se
     // deja el marcador con la inicial, nunca un icono roto.
@@ -242,81 +243,76 @@ const FichaAnimal = {
           <p class="ficha-foto__estado">${foto.url
             ? (pendiente ? 'Guardada en el equipo · se sube al sincronizar' : 'Guardada')
             : 'Este animal todavía no tiene foto en este equipo'}</p>
-          <button class="boton boton--secundario ficha-foto__boton" type="button" data-foto-animal="${escaparHtml(animal.uuid_local)}">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3.5"/></svg>
-            ${foto.url ? 'Cambiar foto' : 'Tomar o subir foto'}
-          </button>
+          <div class="ficha-foto__botones">
+            <button class="boton boton--secundario ficha-foto__boton" type="button" data-foto-animal="${escaparHtml(animal.uuid_local)}" data-foto-origen="camara">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+              Tomar foto
+            </button>
+            <button class="boton boton--secundario ficha-foto__boton" type="button" data-foto-animal="${escaparHtml(animal.uuid_local)}" data-foto-origen="galeria">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>
+              Elegir de galería
+            </button>
+          </div>
         </div>
       </section>
     `;
   },
 
   /**
-   * Abre la cámara (o el selector de archivos) y deja la foto en la cola
-   * local. Nunca bloquea nada: si falla, se avisa y la ficha no cambia.
+   * Abre la cámara o la galería (según el botón) y deja la foto en la
+   * cola local. Nunca bloquea nada: si falla, se avisa y la ficha no
+   * cambia.
    */
-  async elegirFoto(uuidLocal) {
+  async elegirFoto(uuidLocal, desdeCamara = false) {
+    // El selector se abre antes de cualquier await para conservar el
+    // gesto del usuario (iOS Safari exige que el click sea síncrono).
+    const archivo = await Fotos.elegirArchivo(desdeCamara);
+    if (!archivo) return;
+
     const animal = await Db.obtener('animales', uuidLocal).catch(() => null);
     if (!animal) {
       mostrarToast('No se encontró este animal en el dispositivo.', 'error');
       return;
     }
 
-    const selector = document.createElement('input');
-    selector.type = 'file';
-    selector.accept = 'image/*';
-    // capture="environment" abre la cámara trasera directo en el celular;
-    // en el escritorio simplemente se comporta como un selector normal.
-    selector.setAttribute('capture', 'environment');
-    selector.style.display = 'none';
+    mostrarToast('Preparando la foto…');
 
-    selector.addEventListener('change', async () => {
-      const archivo = selector.files && selector.files[0];
-      if (selector.parentNode) selector.parentNode.removeChild(selector);
-      if (!archivo) return;
+    let dataUri = null;
+    try {
+      dataUri = await Fotos.comprimirArchivo(archivo);
+    } catch (error) {
+      mostrarToast(error.message || 'No se pudo preparar la foto.', 'error');
+      return;
+    }
+    if (!dataUri) {
+      mostrarToast('No se pudo leer esa imagen. Prueba con otra foto.', 'error');
+      return;
+    }
 
-      mostrarToast('Preparando la foto…');
+    try {
+      await Fotos.guardarPendiente(uuidLocal, dataUri, animal.codigo_rgb_id_animal);
+    } catch (error) {
+      mostrarToast('No hay espacio suficiente para guardar la foto.', 'error');
+      return;
+    }
 
-      let dataUri = null;
+    mostrarToast('Foto guardada en el equipo.');
+
+    // Con señal se intenta subir de inmediato; si no, queda en cola.
+    const sesion = await Db.obtenerSesion().catch(() => null);
+    if (sesion && navigator.onLine && sesion.modo_offline !== 'consulta') {
       try {
-        dataUri = await Fotos.comprimirArchivo(archivo);
+        const resultado = await Fotos.enviarPendientes(sesion);
+        if (resultado.subidas) mostrarToast('Foto subida al servidor.');
+        else if (resultado.fallidas) mostrarToast('La foto quedó pendiente para la próxima sincronización.', 'error');
+        else mostrarToast('La foto se subirá cuando el animal tenga código definitivo.');
       } catch (error) {
-        mostrarToast(error.message || 'No se pudo preparar la foto.', 'error');
-        return;
+        mostrarToast('La foto quedó pendiente para la próxima sincronización.', 'error');
       }
-      if (!dataUri) {
-        mostrarToast('No se pudo leer esa imagen. Prueba con otra foto.', 'error');
-        return;
-      }
+    }
 
-      try {
-        await Fotos.guardarPendiente(uuidLocal, dataUri, animal.codigo_rgb_id_animal);
-      } catch (error) {
-        mostrarToast('No hay espacio suficiente para guardar la foto.', 'error');
-        return;
-      }
-
-      mostrarToast('Foto guardada en el equipo.');
-
-      // Con señal se intenta subir de inmediato; si no, queda en cola.
-      const sesion = await Db.obtenerSesion().catch(() => null);
-      if (sesion && navigator.onLine && sesion.modo_offline !== 'consulta') {
-        try {
-          const resultado = await Fotos.enviarPendientes(sesion);
-          if (resultado.subidas) mostrarToast('Foto subida al servidor.');
-          else if (resultado.fallidas) mostrarToast('La foto quedó pendiente para la próxima sincronización.', 'error');
-          else mostrarToast('La foto se subirá cuando el animal tenga código definitivo.');
-        } catch (error) {
-          mostrarToast('La foto quedó pendiente para la próxima sincronización.', 'error');
-        }
-      }
-
-      this.refrescarFotoEnLista(uuidLocal);
-      this.abrir(uuidLocal);
-    });
-
-    document.body.appendChild(selector);
-    selector.click();
+    this.refrescarFotoEnLista(uuidLocal);
+    this.abrir(uuidLocal);
   },
 
   /** Cambia la miniatura de la tarjeta del hato sin repintar la lista. */
