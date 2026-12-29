@@ -18,12 +18,19 @@
  * REGLA ÚNICA
  *   - Formato: `SOVCA-0<fundo>-0<número>` (1 → SOVCA-02-01,
  *     100 → SOVCA-02-0100), el mismo de los códigos existentes.
- *   - El número sale del contador por fundo, alineado con el máximo
- *     código real (incluidos animales dados de baja, para no reutilizar
- *     números). La reserva la hace la función SQL
- *     `reservar_rango_animal()` (SELECT ... FOR UPDATE), así que dos
- *     altas simultáneas nunca reciben el mismo número.
- *   - Se comprueba que el código esté libre antes de devolverlo.
+ *   - La secuencia del fundo es DENSA: se asigna el menor número libre
+ *     entre las fichas ACTIVAS (status = 1). Los números de fichas
+ *     eliminadas, revertidas o dadas de baja se reutilizan, evitando
+ *     saltos como SOVCA-09-01 → SOVCA-09-0293.
+ *   - Un bloqueo consultivo por fundo (pg_advisory_lock) serializa las
+ *     altas mientras la ficha se guarda; quien llama libera el bloqueo
+ *     con bovs_codigo_animal_liberar(). Si no se libera, se suelta al
+ *     cerrarse la conexión (fin de la petición), así la siguiente alta
+ *     ya ve el animal guardado.
+ *   - Si el número lo ocupaba una ficha inactiva, se le cambia el código
+ *     a `BAJA-<id>` (no canónico) para no dejar dos filas con el mismo
+ *     código: las vistas (vregservicios) buscan por código con
+ *     subconsultas escalares sin filtrar status.
  */
 
 if (!function_exists('bovs_codigo_animal_formatear')) {
@@ -64,80 +71,120 @@ if (!function_exists('bovs_codigo_animal_siguiente')) {
             $conexion = Manimale::connection();
         }
 
-        /* El máximo se calcula sobre TODOS los animales del fundo, no solo
-           los activos: un animal dado de baja conserva su código y no debe
-           reutilizarse. Se restringe al formato canónico para no tomar
-           números de códigos provisionales. */
-        $filaMax = $conexion->query(
-            "SELECT COALESCE(MAX((SUBSTRING(codigo_rgb_id_animal FROM '([0-9]+)$'))::int), 0) AS maximo
+        $patron = '^SOVCA-0' . $fundo . '-[0-9]+$';
+
+        /* Bloqueo consultivo por fundo: serializa las altas hasta que quien
+           llama guarda la ficha y llama a bovs_codigo_animal_liberar(). Si no
+           lo libera, se suelta al cerrarse la conexión (fin de la petición). */
+        $pdo = (is_object($conexion) && isset($conexion->connection) && is_object($conexion->connection))
+            ? $conexion->connection
+            : $conexion;
+        $claveBloqueo = spl_object_id($pdo) . ':' . $fundo;
+
+        $conexion->query(
+            'SELECT pg_advisory_lock(hashtext(?), ?)',
+            array('sovca_correlativo_animal', $fundo)
+        );
+
+        if (!isset($GLOBALS['bovs_codigo_animal_bloqueos']) || !is_array($GLOBALS['bovs_codigo_animal_bloqueos'])) {
+            $GLOBALS['bovs_codigo_animal_bloqueos'] = array();
+        }
+        $GLOBALS['bovs_codigo_animal_bloqueos'][$claveBloqueo] =
+            (isset($GLOBALS['bovs_codigo_animal_bloqueos'][$claveBloqueo])
+                ? (int) $GLOBALS['bovs_codigo_animal_bloqueos'][$claveBloqueo]
+                : 0) + 1;
+
+        /* Números ocupados por fichas ACTIVAS del fundo (comparación
+           numérica: tolera códigos viejos con otro relleno de ceros). */
+        $consulta = $conexion->query(
+            "SELECT (SUBSTRING(upper(btrim(codigo_rgb_id_animal::text)) FROM '([0-9]+)$'))::int AS numero
                FROM public.manimales
               WHERE mfundos_id = ?
-                AND codigo_rgb_id_animal ~ '^SOVCA-[0-9]+-[0-9]+$'",
-            array($fundo)
-        )->fetch();
-        $maximo = (int) ($filaMax['maximo'] ?? 0);
+                AND status = 1
+                AND upper(btrim(codigo_rgb_id_animal::text)) ~ ?",
+            array($fundo, $patron)
+        );
 
-        /* El contador por fundo es el mismo que reserva la PWA. Se crea si
-           falta y se sube hasta el máximo real, sin bajarlo nunca: así web
-           y dispositivos comparten una única secuencia. */
+        $ocupados = array();
+        while ($fila = $consulta->fetch()) {
+            $numeroOcupado = (int) ($fila['numero'] ?? 0);
+            if ($numeroOcupado > 0) {
+                $ocupados[$numeroOcupado] = true;
+            }
+        }
+
+        $numero = 1;
+        while (isset($ocupados[$numero])) {
+            $numero++;
+        }
+
+        $codigo = bovs_codigo_animal_formatear($fundo, $numero);
+
+        /* Si el número estaba en una ficha inactiva, se le quita el código
+           canónico para que no queden dos filas con el mismo código. */
+        $conexion->query(
+            "UPDATE public.manimales
+                SET codigo_rgb_id_animal = 'BAJA-' || id,
+                    updated = NOW()
+              WHERE mfundos_id = ?
+                AND status = 0
+                AND upper(btrim(codigo_rgb_id_animal::text)) ~ ?
+                AND (SUBSTRING(upper(btrim(codigo_rgb_id_animal::text)) FROM '([0-9]+)$'))::int = ?",
+            array($fundo, $patron, $numero)
+        );
+
+        return $codigo;
+    }
+}
+
+if (!function_exists('bovs_codigo_animal_liberar')) {
+    /**
+     * Suelta el bloqueo del correlativo de animal tomado por
+     * bovs_codigo_animal_siguiente(). Se llama cuando la ficha ya se guardó
+     * (o falló el guardado), para que otra alta del mismo fundo continúe.
+     * Si la misma conexión tomó el bloqueo varias veces (varias altas en una
+     * misma transacción), se suelta todo lo que retenía para el fundo.
+     *
+     * @param  int         $mfundos_id
+     * @param  string|null $codigo      Informativo (el número asignado).
+     * @param  object|null $conexion
+     * @return void
+     */
+    function bovs_codigo_animal_liberar($mfundos_id, $codigo = null, $conexion = null)
+    {
+        $fundo = (int) $mfundos_id;
+        if ($fundo <= 0) {
+            return;
+        }
+
+        if ($conexion === null) {
+            if (!class_exists('Manimale')) {
+                require_once __DIR__ . '/../models/Manimale.php';
+            }
+            $conexion = Manimale::connection();
+        }
+
         try {
-            $conexion->query(
-                "INSERT INTO public.manimalxfundos_contador (mfundos_id, ultimo_numero_asignado)
-                 VALUES (?, ?)
-                 ON CONFLICT (mfundos_id) DO NOTHING",
-                array($fundo, $maximo)
-            );
-            $conexion->query(
-                "UPDATE public.manimalxfundos_contador
-                    SET ultimo_numero_asignado = GREATEST(ultimo_numero_asignado, ?),
-                        updated = NOW()
-                  WHERE mfundos_id = ?",
-                array($maximo, $fundo)
-            );
-
-            /* La función SQL incrementa el contador de forma atómica (FOR
-               UPDATE), así que dos altas simultáneas nunca reciben el mismo
-               número. El bucle cubre códigos históricos fuera de secuencia. */
-            for ($intento = 0; $intento < 100; $intento++) {
-                $reserva = $conexion->query(
-                    'SELECT * FROM public.reservar_rango_animal(?, 1)',
-                    array($fundo)
-                )->fetch();
-                $numero = (int) ($reserva['desde'] ?? 0);
-                if ($numero <= 0) {
-                    break;
-                }
-
-                $codigo = bovs_codigo_animal_formatear($fundo, $numero);
-                $ocupado = $conexion->query(
-                    'SELECT 1 FROM public.manimales WHERE codigo_rgb_id_animal = ? LIMIT 1',
-                    array($codigo)
-                )->fetch();
-
-                if (!$ocupado) {
-                    return $codigo;
-                }
-
-                error_log('[ANI codigo] ' . $codigo . ' ya existe; se reserva el siguiente.');
+            $pdo = (is_object($conexion) && isset($conexion->connection) && is_object($conexion->connection))
+                ? $conexion->connection
+                : $conexion;
+            $claveBloqueo = spl_object_id($pdo) . ':' . $fundo;
+            $veces = isset($GLOBALS['bovs_codigo_animal_bloqueos'][$claveBloqueo])
+                ? (int) $GLOBALS['bovs_codigo_animal_bloqueos'][$claveBloqueo]
+                : 0;
+            if ($veces <= 0) {
+                return;
             }
+
+            for ($i = 0; $i < $veces; $i++) {
+                $conexion->query(
+                    'SELECT pg_advisory_unlock(hashtext(?), ?)',
+                    array('sovca_correlativo_animal', $fundo)
+                );
+            }
+            $GLOBALS['bovs_codigo_animal_bloqueos'][$claveBloqueo] = 0;
         } catch (Throwable $e) {
-            /* Instalaciones que todavía no aplicaron la migración de
-               contadores: se sigue con el máximo real. */
-            error_log('[ANI codigo] contador no disponible: ' . $e->getMessage());
+            error_log('[ANI codigo] no se pudo liberar el bloqueo del correlativo: ' . $e->getMessage());
         }
-
-        /* Último recurso (sin contador): primer hueco desde el máximo. */
-        for ($numero = $maximo + 1; $numero <= $maximo + 1000; $numero++) {
-            $codigo = bovs_codigo_animal_formatear($fundo, $numero);
-            $ocupado = $conexion->query(
-                'SELECT 1 FROM public.manimales WHERE codigo_rgb_id_animal = ? LIMIT 1',
-                array($codigo)
-            )->fetch();
-            if (!$ocupado) {
-                return $codigo;
-            }
-        }
-
-        throw new RuntimeException('No se pudo generar un código de animal libre para el fundo ' . $fundo . '.');
     }
 }

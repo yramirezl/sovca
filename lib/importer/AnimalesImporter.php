@@ -531,11 +531,12 @@ class AnimalesImporter
             $datos['nombre'] = $nombre_fmt;
             $this->nombres_existentes[$nombre_norm] = true;
 
+            $cod_rgb = null;
             try {
                 $datos = $this->resolverNuevos($datos, $nuevos_ids);
 
-                /* Código desde el contador por fundo, reservado de forma
-                   atómica y verificado libre (lib/animal_codigo_helper.php).
+                /* Código desde el correlativo denso por fundo, reservado de
+                   forma atómica y verificado libre (lib/animal_codigo_helper.php).
                    Antes se calculaba el máximo al iniciar la petición y se
                    sumaba un contador local: dos importaciones simultáneas
                    o una importación concurrente con la web/PWA podían
@@ -657,6 +658,10 @@ class AnimalesImporter
                 $insertados++;
             } catch (Throwable $e) {
                 $errores[] = "Fila {$fila_num}: " . $e->getMessage();
+            } finally {
+                if ($cod_rgb !== null && $cod_rgb !== '') {
+                    bovs_codigo_animal_liberar($this->mfundos_id, $cod_rgb);
+                }
             }
         }
 

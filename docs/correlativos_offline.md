@@ -17,9 +17,12 @@
 2. Al registrar sin conexión se usa un **código provisional**, con el mismo formato
    del real: `SOVCA-0<fundo>-PEND-<aleatorio>` (animales) y `MA-0<fundo>-PEND-<aleatorio>`
    (nacimientos). La app lo marca como *provisional* en la chapeta.
-3. Al sincronizar, el servidor detecta el `PEND`, pide **un** número a la función
-   atómica `reservar_rango_animal(fundo, 1)` y guarda el código definitivo.
-   Ya lo hacía `api/lib/Correlativos.php`; ahora es el único camino.
+3. Al sincronizar, el servidor detecta el `PEND`, asigna **un** número y guarda el
+   código definitivo. En animales, `lib/animal_codigo_helper.php` toma el **menor
+   número libre entre las fichas activas** del fundo (secuencia densa desde 01:
+   SOVCA-09-01, -02, …; reutiliza los números de fichas eliminadas o revertidas)
+   bajo un `pg_advisory_lock` por fundo. En nacimientos se mantiene la función
+   atómica `reservar_rango_ternero(fundo, 1)`.
 4. La sincronización devuelve el código nuevo y el cliente **remapea** las
    referencias del mismo lote (pesos, servicios, nacimientos, movimientos de rebaño,
    control sanitario) al código definitivo — la lista está en

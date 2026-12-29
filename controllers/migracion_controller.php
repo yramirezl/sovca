@@ -9,6 +9,7 @@ require_once '../models/Mcategoria.php';
 
 include '../lib/sanitizar.php';
 require_once __DIR__ . '/../lib/arete_helper.php';
+require_once __DIR__ . '/../lib/animal_codigo_helper.php';
 date_default_timezone_set('America/Caracas');
 
 if (session_status() === PHP_SESSION_NONE) session_start();
@@ -475,15 +476,9 @@ switch ($action) {
                 // ═══════════════════════════════════════════════════
                 // RESERVAR CÓDIGO ATÓMICAMENTE
                 // ═══════════════════════════════════════════════════
-                $rango = Manimale::find_by_sql("
-                    SELECT desde, hasta
-                      FROM reservar_rango_animal($fundo_destino_id, 1)
-                ");
-                if (!$rango || !isset($rango[0]->desde)) {
-                    throw new Exception("No se pudo reservar código en fundo $fundo_destino_id");
-                }
-                $nuevo_nro    = (int)$rango[0]->desde;
-                $codigo_nuevo = 'SOVCA-0' . $fundo_destino_id . '-0' . $nuevo_nro;
+                /* Correlativo denso por fundo (lib/animal_codigo_helper.php):
+                   menor número libre entre las fichas activas del destino. */
+                $codigo_nuevo = bovs_codigo_animal_siguiente($fundo_destino_id, $conn);
 
                 // Copiar imagen
                 $imagen_nueva = '';
@@ -612,6 +607,10 @@ switch ($action) {
             }
 
             $conn->commit();
+            /* El correlativo del fundo destino se retuvo durante toda la
+               transacción para que otra alta no repita un número que aún no
+               era visible; se suelta ya confirmado. */
+            bovs_codigo_animal_liberar($fundo_destino_id, null, $conn);
 
             echo json_encode(array(
                 'ok'       => true,
@@ -623,6 +622,7 @@ switch ($action) {
 
         } catch (Exception $e) {
             try { $conn->rollback(); } catch (Exception $e2) {}
+            bovs_codigo_animal_liberar($fundo_destino_id, null, $conn);
             echo json_encode(array(
                 'ok'        => false,
                 'msg'       => 'Error durante la migración: ' . $e->getMessage(),

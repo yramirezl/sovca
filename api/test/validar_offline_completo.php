@@ -478,7 +478,7 @@ try {
     $codH2 = $definitivo[$uuids['animal_h2']] ?? null;
     $codM2 = $definitivo[$uuids['animal_m2']] ?? null;
     comprobar(count(array_unique(array_filter($definitivo))) === 4, 'Los 4 códigos definitivos son distintos');
-    comprobar((bool) preg_match('/^SOVCA-0' . $FUNDO . '-0\d{2,}$/', (string) $codH1), 'El formato del código es el de la web', (string) $codH1);
+    comprobar((bool) preg_match('/^SOVCA-0' . $FUNDO . '-\d+$/', (string) $codH1), 'El formato del código es el de la web', (string) $codH1);
 
     // ---------------------------------------------------------------- 2
     titulo('2. Remapeo: los registros que apuntan al código provisional se corrigen');

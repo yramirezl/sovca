@@ -36,6 +36,7 @@ require_once __DIR__ . '/../lib/especie_helper.php';
 require_once __DIR__ . '/../lib/edad_hembra_helper.php';
 require_once __DIR__ . '/../lib/arete_helper.php';
 require_once __DIR__ . '/../lib/nacimiento_codigo_helper.php';
+require_once __DIR__ . '/../lib/animal_codigo_helper.php';
 require_once __DIR__ . '/../lib/validacion_fechas_helper.php';
 require_once __DIR__ . '/../lib/servicio_ciclo_helper.php';
 require_once __DIR__ . '/../models/Musuario.php';
@@ -593,7 +594,17 @@ function procesar_cambio(array $cambio, array $config, string $modeloClase, arra
             return actualizar_registro($existente, $cambio, $config, $usuario);
         }
 
-        return crear_registro($uuid, $cambio, $config, $modeloClase, $usuario);
+        $esAnimal = (($config['correlativo']['campo'] ?? '') === 'codigo_rgb_id_animal');
+        try {
+            return crear_registro($uuid, $cambio, $config, $modeloClase, $usuario);
+        } finally {
+            /* Si el alta reservó el correlativo del fundo (código provisional
+               resuelto a definitivo), se suelta el bloqueo también cuando el
+               guardado falla, para no retenerlo el resto del lote. */
+            if ($esAnimal) {
+                bovs_codigo_animal_liberar((int) $usuario['fundo_id']);
+            }
+        }
 
     } catch (\Throwable $e) {
         error_log('[SYNC PUSH] ' . $e->getMessage());
@@ -3258,6 +3269,7 @@ function resolver_correlativo(array $datos, array $config, array $usuario, $cone
 
     $conexion = $conexion ?? Musuario::connection();
     $tabla = (string) ($config['tabla'] ?? '');
+    $esAnimal = ($tabla === 'manimales' && $campo === 'codigo_rgb_id_animal');
 
     $codigoAnterior = $esProvisional ? $valorActual : null;
 
@@ -3284,6 +3296,20 @@ function resolver_correlativo(array $datos, array $config, array $usuario, $cone
         }
 
         $codigoAnterior = $valorActual;
+
+        if ($esAnimal) {
+            $datos[$campo] = bovs_codigo_animal_siguiente((int) $usuario['fundo_id'], $conexion);
+            error_log('[SYNC correlativo] ' . $valorActual . ' ya existe; se asignó ' . $datos[$campo]);
+            return [$datos, $codigoAnterior];
+        }
+    }
+
+    // Los animales usan el correlativo denso por fundo (menor número libre
+    // entre las fichas activas): lib/animal_codigo_helper.php. Así, al
+    // sincronizar un alta offline no quedan saltos si hubo bajas o reversiones.
+    if ($esAnimal) {
+        $datos[$campo] = bovs_codigo_animal_siguiente((int) $usuario['fundo_id'], $conexion);
+        return [$datos, $codigoAnterior];
     }
 
     // El contador del fundo (manimalxfundos_contador, mnacimientoxfundos_

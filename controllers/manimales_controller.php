@@ -617,8 +617,11 @@ switch ($action) {
                         <h4><i class="icon fa fa-ban"></i> Alerta!</h4>
                         No se pudo guardar el animal: ' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8') . '
                       </div>';
+                    bovs_codigo_animal_liberar($mfundos_id, $cod_rgb_animal);
                     break;
                 }
+
+                bovs_codigo_animal_liberar($mfundos_id, $cod_rgb_animal);
 
                 if ($bovs_guardado) {
                     // da el mensaje de guardado...
@@ -830,7 +833,9 @@ switch ($action) {
 
                 $reg_animal->created = $hoy;
 
-                if ($reg_animal->save()) {
+                $bovs_guardado = (bool) $reg_animal->save();
+                bovs_codigo_animal_liberar($mfundos_id, $cod_rgb_animal);
+                if ($bovs_guardado) {
                     // da el mensaje de guardado...
 
                     // Imagen: se guarda una vez creado el animal, nombrada con su código
