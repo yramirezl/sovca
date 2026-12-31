@@ -95,6 +95,12 @@ if ($rs->mrazas_id) {
     if ($q) $raza_txt = $q[0]->nombre;
 }
 
+$servicio_txt = '';
+if ($rs->servicio) {
+    $q = Vanimale::find_by_sql("SELECT nombre FROM mtiposervicios WHERE id=" . (int)$rs->servicio . " LIMIT 1");
+    if ($q) $servicio_txt = $q[0]->nombre;
+}
+
 $lote_txt = 'No tiene Lote Asignado';
 if ($rs->mlotes_id) {
     $q = Vanimale::find_by_sql("SELECT nombre FROM mlotes WHERE id=" . (int)$rs->mlotes_id . " LIMIT 1");
@@ -221,7 +227,7 @@ $pdf->Fila('RENA:',             $rs->rena ? $rs->rena : '-');
 $pdf->Fila('Alzada:',           $rs->alza ? $rs->alza : '-');
 $pdf->Fila('Lote:',             $lote_txt);
 $pdf->Fila('Procedencia:',      $rs->procedencia ? $rs->procedencia : '-');
-$pdf->Fila('Servicio:',         $rs->servicio ? $rs->servicio : '-');
+$pdf->Fila('Servicio:',         $servicio_txt ? $servicio_txt : '-');
 
 // Genealogía
 $pdf->Ln(2);

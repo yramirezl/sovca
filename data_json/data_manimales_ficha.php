@@ -132,6 +132,13 @@ try {
         if ($q) $raza_txt = $q[0]->nombre;
     }
 
+    // ---------- Servicio (mtiposervicios: MONTA, INSEMINACION ARTIFICIAL, ...) ----------
+    $servicio_txt = '';
+    if ($rs->servicio) {
+        $q = Vanimale::find_by_sql("SELECT nombre FROM mtiposervicios WHERE id=" . (int)$rs->servicio . " LIMIT 1");
+        if ($q) $servicio_txt = $q[0]->nombre;
+    }
+
     // ---------- Lote ----------
     $lote_txt = 'No tiene Lote Asignado';
     if ($rs->mlotes_id) {
@@ -267,7 +274,7 @@ try {
         'alza'             => $rs->alza,
         'lote'             => $lote_txt,
         'procedencia'      => $rs->procedencia,
-        'servicio'         => $rs->servicio,
+        'servicio'         => $servicio_txt,
         'observaciones'    => $rs->observaciones,
         'categoria_actual' => $cat_actual,
         'foto'             => $foto,

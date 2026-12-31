@@ -62,14 +62,21 @@ class AnimalesImporter
         $mf = $this->mfundos_id;
         $tg = $this->t_ganaderia;
 
-        /* RAZAS: propias del fundo + globales */
-        $this->catalogo_razas = $this->catalogoComoArray(
-            Mraza::find_by_sql("
-                SELECT id, nombre FROM mrazas
-                WHERE status = 1
-                  AND (mfundos_id = {$mf} OR mfundos_id = 0)
-                ORDER BY mfundos_id DESC, nombre ASC
-            ")
+        /* RAZAS: propias del fundo + globales, solo del tipo de ganaderia
+           del fundo (igual que los selectores de la web y el API). Antes
+           no se filtraba por tipo y el catalogo de referencia exportaba
+           todas las razas del sistema (ovinas, caprinas y bovinas). */
+        $filtro_tipo = $tg > 0 ? " AND mtipoganaderias_id = {$tg} " : '';
+        $this->catalogo_razas = $this->quitarRazasDuplicadas(
+            $this->catalogoComoArray(
+                Mraza::find_by_sql("
+                    SELECT id, nombre FROM mrazas
+                    WHERE status = 1
+                      AND (mfundos_id = {$mf} OR mfundos_id = 0)
+                      {$filtro_tipo}
+                    ORDER BY mfundos_id DESC, nombre ASC
+                ")
+            )
         );
 
         /* APTITUDES: global, sin mfundos_id */
@@ -169,6 +176,26 @@ class AnimalesImporter
                 'id' => intval($it->id),
                 'nombre' => (string) $it->nombre
             );
+        }
+        return $out;
+    }
+
+    /**
+     * Deja una sola entrada por nombre: una raza propia del fundo puede
+     * llamarse igual que la global (p. ej. SAANEN) y el catalogo la
+     * repetia. Se conserva la primera, que por el ORDER BY es la del
+     * fundo (la misma que resuelve el match al validar el CSV).
+     */
+    private function quitarRazasDuplicadas($items)
+    {
+        $vistos = array();
+        $out = array();
+        foreach ($items as $it) {
+            $clave = NormalizadorNombres::normalizar($it['nombre']);
+            if ($clave === '' || isset($vistos[$clave]))
+                continue;
+            $vistos[$clave] = true;
+            $out[] = $it;
         }
         return $out;
     }

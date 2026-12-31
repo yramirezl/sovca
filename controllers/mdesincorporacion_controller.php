@@ -692,6 +692,19 @@ switch ($action) {
                         $id_animal = $rs_id->id_animal;
                     }
 
+                    /* El servicio se resuelve desde mtiposervicios: la vista
+                       vmfichaxanimales tiene un mapeo fijo y desactualizado
+                       (mostraba "DOBLE PROPOSITO" para la transferencia). */
+                    $servicio_txt = '';
+                    $q_servicio = @Manimale::find_by_sql("
+                        SELECT s.nombre FROM manimales a
+                        LEFT JOIN mtiposervicios s ON s.id = a.servicio
+                        WHERE a.id = " . (int)$id_animal . " LIMIT 1
+                    ");
+                    if ($q_servicio && !empty($q_servicio[0]->nombre)) {
+                        $servicio_txt = $q_servicio[0]->nombre;
+                    }
+
                     @$data_fundo = Mfundo::find('all', array('conditions' => array('id=?', $mfundos_id)));
                     $nombre_fundo = '';
                     $rif_fundo = '';
@@ -732,7 +745,7 @@ switch ($action) {
                                 'nombre_madre' => $rs->nombre_madre,
                                 'rgd_padre' => $rs->rgd_padre,
                                 'nombre_padre' => $rs->nombre_padre,
-                                'servicio_animal' => $rs->servicio,
+                                'servicio_animal' => $servicio_txt,
                                 'procedencia' => $rs->procedencia,
                                 'observaciones' => $rs->observaciones,
                                 'categoria_actual' => $cat_actual,
